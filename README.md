@@ -1,4 +1,4 @@
-# Fashion contest wardrobe (hosted)
+# Fashion Frame Contests
 
 A static web app for running a Warframe fashion contest event. No accounts and no game integration.
 
