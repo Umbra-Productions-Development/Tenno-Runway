@@ -114,6 +114,9 @@ window.TR_PTP.push(['(\\d+) not marked yet\\.','$1 ainda sem marca.'],['(\\d+) n
 // Paste a list dialog (Dec 20)
 Object.assign(window.TR_PT,{"One person per line, or several on a line split by commas. Names can have spaces. Categories go after a colon.":"Uma pessoa por linha, ou várias na mesma linha separadas por vírgulas. Nomes podem ter espaços. As categorias vão depois de dois-pontos.","No categories given? They enter":"Sem categorias? Participam de","This event has no categories yet.":"Este evento ainda não tem categorias.","Preview":"Prévia","Name":"Nome","Status":"Situação","New":"Novo","Already in":"Já está no evento","Listed twice":"Repetido na lista","Is a category":"É uma categoria","Name too long":"Nome longo demais","Add all":"Adicionar todos","To give someone a category, put it after a colon":"Para dar uma categoria a alguém, coloque-a depois de dois-pontos","Crossed-out categories are left out: they aren't in this event, or that person judges them.":"Categorias riscadas ficam de fora: não estão neste evento, ou a pessoa é jurada delas.","Not a category in this event, left out":"Não é uma categoria deste evento, fica de fora","They judge it, so they don't enter it":"É jurado dela, então não participa"});
 window.TR_PTP.push(['Add all \\((\\d+)\\)','Adicionar todos ($1)'],['(\\d+) to add','$1 para adicionar'],['(\\d+) skipped','$1 ignorados'],['Also (.+)','Também $1']);
+// Audience screen (AU1, Dec 20)
+Object.assign(window.TR_PT,{"Showcase":"Showcase","Paused":"Pausado","Voted":"Votou","Still voting":"Ainda votando","Starting soon":"Começa em breve","The running order isn't ready yet":"A ordem de apresentação ainda não está pronta","First category":"Primeira categoria","Next category":"Próxima categoria","Called next":"Chamado a seguir","One moment":"Um momento","All presentations done":"Todas as apresentações terminaram","Results soon":"Resultado em breve","The crew is getting ready":"A equipe está se preparando","Live now":"Ao vivo agora","Next":"Próxima","Later":"Mais tarde","Standings":"Classificação","Then":"Depois","Back to live":"Voltar ao vivo","Results so far":"Resultado até agora","Waiting":"Esperando","Nobody entered yet":"Ninguém inscrito ainda","Finished":"Terminou","Calling":"Chamando","Now presenting":"Apresentando agora","Overlay for":"Overlay para","Everyone":"Todos","Judges":"Jurados","Contestants":"Participantes","Camera":"Câmera","Queue helper":"Ajudante de fila","Usher":"Recepcionista","Everyone: category, stage, who's next and the top 3. A role adds one card with what that role needs.":"Todos: categoria, palco, quem vem a seguir e o top 3. Uma função acrescenta um cartão com o que ela precisa.","Judges: vote now":"Jurados: votem agora","Judges: score this look":"Jurados: avaliem este visual","Judges: get ready":"Jurados: preparem-se","Look plus pose, emotes and animations":"Visual mais pose, emotes e animações","Look":"Visual","Contestants: get ready":"Participantes: preparem-se","Go to the runway now":"Vá para a passarela agora","Walking up":"Subindo ao palco","Catch the poses and emotes":"Capte as poses e os emotes","Queue helper: line up":"Ajudante de fila: organize a fila","Usher: check-in":"Recepcionista: chegada"});
+window.TR_PTP.push(['(\\d+) of (\\d+) judges voted','$1 de $2 jurados votaram'],['Timer starts in (.+)','O cronômetro começa em $1'],['Prize: (.+)','Prêmio: $1'],['(.+) is finished','$1 terminou'],['Starting in (.+)','Começa em $1'],['(\\d+:\\d\\d) left','$1 restantes'],['Top 3','Top 3'],['Waiting for: (.+)','Esperando: $1'],['Then: (.+)','Depois: $1'],['Not here yet: (.+)','Ainda não chegaram: $1'],['Contestants: get ready · (.+)','Participantes: preparem-se · $1']);
 
 {// ---- I18N: Portuguese (pt-BR) on top of the English app. Exact UI strings from TR_PT, numbers and names through TR_PTP patterns.
 // The app code stays English; this swaps what is shown (text, placeholder, title, aria-label). Names, categories and items people typed are never in the list, so they stay as typed.
@@ -711,6 +714,7 @@ ul.ll li.sub{display:block;font-weight:400}
   </section>
   <section class="sg">
     <h3>1. Stream overlay in OBS</h3>
+    <div class="ovfor"><label class="lbl" for="ovForS">Overlay for</label><span id="ovForSW"></span><span class="muted">Everyone: category, stage, who's next and the top 3. A role adds one card with what that role needs.</span></div>
     <p class="muted">Use an OBS Browser Source with the overlay link below. The link can only show the overlay: it can't change anything.</p>
     <div id="wfObs"></div>
     <ol>
@@ -808,7 +812,7 @@ public class CPHInline
 
 <a href="#run" id="backBtn" style="position:fixed;top:12px;right:12px;z-index:9;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 14px;text-decoration:none;font-weight:600;min-height:44px">← Back to the app</a>
 <div id="ov" data-view="overlay"><div id="ovIn"></div></div>
-<div class="wrap" data-view="overlay" id="ovHelp"><p class="muted">For OBS: add a Browser or Window capture of this view and key out the green. The <a href="#overlay-clear">transparent version</a> suits a Browser source.</p></div>
+<div class="wrap" data-view="overlay" id="ovHelp"><div class="ovfor"><label class="lbl" for="ovForO">Overlay for</label><span id="ovForOW"></span></div><p class="muted">For OBS: add a Browser or Window capture of this view and key out the green. The <a href="#overlay-clear">transparent version</a> suits a Browser source.</p></div>
 
 <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt"><div>
   <h3 id="dlgt"></h3><p id="dlgp" class="muted"></p>
@@ -1419,22 +1423,80 @@ function stage(){
   const js=judges();
   return `${bar}${round}${started?'':ci}<div class="stage">${now}<div style="display:grid;gap:10px">${nx(w[0],c||voteOpen()?'Up next':'First up')||'<div class="card"><span class="lbl">Up next</span><span class="n">Nobody waiting</span></div>'}${nx(w[1],'Then',true)}${js.length?`<div class="card"><span class="lbl">Judges</span><div class="chips">${js.map(j=>`<span class="chip j" style="padding-right:12px">${ri('j')}${esc(j.ign)}</span>`).join('')}</div></div>`:''}</div></div>${started?ci:''}`;
 }
+Object.assign(ICO,{check:'<path d="M20 6 9 17l-5-5"/>',back:'<path d="M15 18l-6-6 6-6"/>'});
+// ---- AUDIENCE SCREEN (AU1, Dec 20): the live stage in audience words + the category queue. Tap a category to see its plan or results;
+// the live stage then shrinks to a side bar (top bar on phones) and never leaves view. AQ = the category picked on this device (null = live).
+let AQ=null;
+// same call words on the audience screen and the stream overlay: "Call 2 of 3", "Second chance · Call 2 of 3", "Last chance"
+const callWord=k=>{const sec=RS.later?.[k];return sec==='all'?'Last chance':(sec?'Second chance · ':'')+`Call ${RS.calls[k]|0} of ${RS.callLimit}`};
+const cShort=id=>cParts(cats.find(c=>c.id===id))[0]||catName(id);
+function catState(){const o=order(),cs=catSeq(),rc=roundCid(),live=!!rc&&(!!RS.cur||o.some(k=>RS.st[k]&&slotOf(k).cid===rc));let nextSet=false;
+  return cs.map((id,i)=>{const ks=o.filter(k=>slotOf(k).cid===id),done=ks.filter(k=>RS.st[k]).length,left=ks.filter(k=>!RS.st[k]&&confd(k)).length;
+    let s=id===rc&&live?'now':done&&!left?'done':'later';if(s==='later'&&!nextSet&&left&&(!live||!rc||cs.indexOf(rc)<i)){s='next';nextSet=true}
+    return{id,i,s,n:ks.length,done}})}
+function audLive(){const e=curEv(),o=order(),w=waiting(),nh=notHere(),c=RS.cur?slotOf(RS.cur):null,started=o.some(k=>RS.st[k]),auto=RS.mode==='auto';
+  const r={lbl:'',who:'',sub:'',x:'',tag:'',skip:0,k:'idle'};
+  if(c&&RS.phase==='calling'){const n=RS.calls[c.k]|0,lim=RS.callLimit,sec=RS.later?.[c.k],last=sec==='all';
+    Object.assign(r,{k:'call',lbl:'Calling to the stage',who:c.p.ign,sub:c.c?.name||'',
+      x:`<div class="calls">${Array.from({length:lim},(_,i)=>`<i class="${i<n?'on':''}">${i+1}</i>`).join('')}<span>${last?'Last chance':`Call ${n} of ${lim}`}</span>${sec&&!last?'<span class="tag warn">Second chance</span>':''}</div>${auto&&RS.running?`<span class="big" id="walkT">Timer starts in ${fmt(walkRem())}</span>`:''}`});
+    if(auto&&!RS.running)r.tag='Paused'}
+  else if(c){Object.assign(r,{k:'on',lbl:'On the runway now',who:c.p.ign,sub:(c.c?.name||'')+(c.c?.show?' · Showcase':''),x:`<div class="row timer">${ring()}</div>`});
+    if(!RS.timer.run&&(RS.timer.acc||auto))r.tag='Paused'}
+  else if(voteOpen()){const v=RS.voting,s=slotOf(v.k),[vn,vm]=voteIn();
+    Object.assign(r,{k:'vote',lbl:'Judges are voting',who:s.p.ign,sub:`${s.c?.name||''} · ${vn} of ${vm} judges voted`,
+      x:`<div class="row timer">${voteRing()}<div class="chips">${judgesFor(s.cid).map(j=>{const ok=jScore(v.k,j.id)!=null;return `<span class="chip j${ok?' ok':''}" title="${ok?'Voted':'Still voting'}">${ri('j')}${esc(j.ign)}</span>`}).join('')}</div></div>`});
+    if(auto&&!RS.running)r.tag='Paused'}
+  else if(!o.length)Object.assign(r,{lbl:e?.name||'',who:'Starting soon',sub:'The running order isn\'t ready yet'});
+  else if(w.length&&!started){const ps=evPeople('p').filter(p=>p.conf),nIn=ps.filter(p=>p.here).length;
+    Object.assign(r,{k:'soon',lbl:'Starting soon',who:cShort(slotOf(w[0]).cid),sub:'First category'+(checkin()?` · ${nIn} of ${ps.length} here`:'')})}
+  else if(w.length&&RS.lastCid&&slotOf(w[0]).cid!==RS.lastCid)Object.assign(r,{k:'between',lbl:'Next category',who:cShort(slotOf(w[0]).cid),sub:`${cShort(RS.lastCid)} is finished`});
+  else if(w.length)Object.assign(r,{k:'gap',lbl:'Called next',who:slotOf(w[0]).p.ign,sub:slotOf(w[0]).c?.name||'',skip:1});
+  else if(nh.length)Object.assign(r,{k:'wait',lbl:'Waiting for arrivals',who:'One moment',sub:`${nh.length} not here yet`});
+  else Object.assign(r,{k:'end',lbl:'All presentations done',who:'Results soon',sub:`${o.filter(k=>RS.st[k]==='done').length} presented`});
+  if(!c&&!voteOpen()&&RS.ready&&!RS.ready.go&&w.length)r.sub+=(r.sub?' · ':'')+'The crew is getting ready';
+  r.next=w.slice(r.skip,r.skip+2);return r}
+const audTag=t=>t?`<span class="tag warn">${esc(t)}</span>`:'';
+function audTiles(){const st=catState(),W={done:'Finished',now:'Live now',next:'Next',later:'Later'};
+  return `<div class="aq" role="group" aria-label="Categories">${st.map(x=>{const[a,b]=cParts(cats.find(c=>c.id===x.id));
+    const cnt=x.s==='done'?`${x.done} presented`:x.s==='now'?`${x.done} of ${x.n} presented`:`${x.n} contestant${x.n===1?'':'s'}`;
+    return `<button type="button" class="aqt" data-s="${x.s}" data-aq="${esc(x.id)}" aria-pressed="${AQ===x.id}"><span class="aqh"><span class="aqi">${x.s==='done'?ico('check'):x.i+1}</span><span class="aqw">${W[x.s]}</span></span><b>${esc(a)}</b><span class="t">${esc(b)}</span><span class="t aqc">${cnt}</span></button>`}).join('')}</div>`}
+function audNext(r,small){return r.next.map((k,i)=>{const s=slotOf(k);return small?`<li><span class="lbl">${i?'Then':'Up next'}</span><b>${esc(s.p.ign)}</b>${RS.later?.[k]?' <span class="tag warn">Second chance</span>':''}</li>`
+  :`<div class="card"><span class="lbl">${i?'Then':'Up next'}</span><span class="n">${esc(s.p.ign)}</span><span class="muted">${esc(s.c?.name)}</span>${RS.later?.[k]?'<span class="tag warn">Second chance</span>':''}</div>`}).join('')}
+function audStage(){const e=curEv();if(!e)return '<p class="muted">No event yet</p>';
+  if(AQ&&!catSeq().includes(AQ))AQ=null;const r=audLive();
+  const full=()=>`<div class="stage"><div class="now au-${r.k}"><span class="lbl">${esc(r.lbl)}${audTag(r.tag)}</span><span class="who">${esc(r.who)}</span>${r.sub?`<span class="muted">${esc(r.sub)}</span>`:''}${r.x}</div><div class="anext">${audNext(r)}</div></div>`;
+  if(!AQ)return audTiles()+full();
+  const side=`<aside class="alive au-${r.k}" aria-label="Live now"><div class="row between"><span class="lbl"><span class="dot"></span>Live now</span><button type="button" data-aq="" class="sm">${ico('back')}<span>Back to live</span></button></div><span class="lbl">${esc(r.lbl)}${audTag(r.tag)}</span><span class="who">${esc(r.who)}</span>${r.sub?`<span class="muted">${esc(r.sub)}</span>`:''}${r.x}${r.next.length?`<ul class="anx">${audNext(r,1)}</ul>`:''}</aside>`;
+  return audTiles()+`<div class="aud2">${audCat(AQ)}${side}</div>`}
+function audCat(cid){const c=cats.find(x=>x.id===cid),cs=catSeq(),x=catState().find(y=>y.id===cid),[a,b]=cParts(c),o=order().filter(k=>slotOf(k).cid===cid),js=judgesFor(cid);
+  const W={done:'Finished',now:'Live now',next:'Next',later:'Later'},hide=!!RS.hide;
+  let body;
+  if(x.s==='done'){const rk=hide?[]:ranked(cid),outs=o.filter(k=>RS.st[k]==='out');
+    body=(rk.length?`<h3>${isLocked(cid)?'Final results':'Results so far'}</h3><ol class="aql">${rk.map(y=>`<li><span class="pos">${y.place}</span><b>${esc(y.name)}${y.tie?' <span class="t">(tie)</span>':''}</b><span class="t">${esc(prizeFor(y.place,cid)?'Prize: '+prizeFor(y.place,cid):'')}</span><span class="sc">${show(y.r)}</span></li>`).join('')}</ol>`
+      :`<h3>Presented</h3><ol class="aql">${o.filter(k=>RS.st[k]==='done').map((k,i)=>`<li><span class="pos">${i+1}</span><b>${esc(slotOf(k).p.ign)}</b><span></span><span></span></li>`).join('')}</ol>`)
+      +(outs.length?`<h3>No-show</h3><p class="muted">${outs.map(k=>esc(slotOf(k).p.ign)).join(', ')}</p>`:'')}
+  else{const stOf=k=>{const st=RS.st[k];if(RS.cur===k)return['ok',RS.phase==='calling'?'Being called':'On stage'];if(st==='done')return['',hide||result(k)==null?'Presented':'Presented · '+show(result(k))];if(st==='out')return['','No-show'];if(!confd(k))return['','Not confirmed'];if(!hereK(k))return['','Not here yet'];return['','Waiting']};
+    body=`<h3>Running order</h3><ol class="aql">${o.map((k,i)=>{const[cl,t]=stOf(k);return `<li class="${RS.cur===k?'live':''}${RS.st[k]?' dn':''}"><span class="pos">${i+1}</span><b>${esc(slotOf(k).p.ign)}</b><span></span><span class="tag ${cl}">${esc(t)}</span></li>`}).join('')||'<li><span></span><span class="muted">Nobody entered yet</span></li>'}</ol>`}
+  return `<section class="aqd card"><div class="row between"><span class="lbl">Category ${cs.indexOf(cid)+1} of ${cs.length}</span><span class="tag ${x.s==='now'?'ok':''}">${W[x.s]}</span></div><h2>${esc(a)}</h2>${b||c?.show?`<span class="muted">${esc([b,c?.show?'Showcase':''].filter(Boolean).join(' · '))}</span>`:''}${c?.theme?`<p class="aqb">${esc(c.theme)}</p>`:''}${js.length?`<div class="chips" aria-label="Judges">${js.map(j=>`<span class="chip j">${ri('j')}${esc(j.ign)}</span>`).join('')}</div>`:''}${body}</section>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-aq]');if(!b||document.body.dataset.v!=='board')return;const v=b.dataset.aq||null;AQ=AQ===v?null:v;renderRun();if(!AQ)document.querySelector('#stageIn .aqt[data-s=now]')?.focus({preventScroll:true})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&AQ&&document.body.dataset.v==='board'){AQ=null;renderRun()}});
 // Final results: top 5 per category plus overall, with prizes; used on Results and on the audience screen
 function finalHTML(){const ec=evCats();
   const card=(t,cid)=>{const r=ranked(cid),lk=cid?isLocked(cid):allLocked();return r.length?`<div class="card"><div class="row between"><span class="lbl">${esc(t)}</span><span class="tag${lk?' ok':''}">${lk?'Final':'Provisional'}</span></div><ol>${r.slice(0,5).map(x=>`<li><b>${x.place}</b><span>${esc(x.name)}${x.tie?' <span class="t">(tie)</span>':''}${prizeFor(x.place,cid)?`<br><span class="t">Prize: ${esc(prizeFor(x.place,cid))}</span>`:''}</span><span class="sc">${show(x.r)}</span></li>`).join('')}</ol></div>`:''};
   const h=[ec.length>1||prizesOf().some(x=>!x.scope)?card('Overall',''):'',...ec.map(c=>card(c.name,c.id))].join('');
   return h?`<div class="lb">${h}</div>`:''}
 function renderRun(){
-  $('phaseBar').innerHTML=phaseBar();
-  const fin=document.body.dataset.v==='board'&&RS.final&&curEv();
-  $('stageIn').innerHTML=fin?`<div class="fin"><span class="lbl">${esc(curEv().name)}</span><h2>Final results</h2></div>${finalHTML()||'<p class="muted">No scores yet.</p>'}`:stage();
+  const brd=document.body.dataset.v==='board';
+  $('phaseBar').innerHTML=brd&&!curEv()?.startAt?'':phaseBar();
+  const fin=brd&&RS.final&&curEv();
+  $('stageIn').innerHTML=fin?`<div class="fin"><span class="lbl">${esc(curEv().name)}</span><h2>Final results</h2></div>${finalHTML()||'<p class="muted">No scores yet.</p>'}`:brd?audStage():stage();
   document.querySelectorAll('#stageIn [data-host],#stageIn [data-copy]').forEach(x=>x.hidden=document.body.dataset.v==='board');
   const ec=evCats(),o=order(),w=waiting(),c=RS.cur;
   // audience leaderboard
   const box=(t,cid)=>{const r=ranked(cid).slice(0,5);return r.length?`<div class="card"><span class="lbl">${esc(t)}</span><ol>${r.map(x=>`<li><b>${x.place}</b><span>${esc(x.name)}${prizeFor(x.place,cid)?`<br><span class="t">Prize: ${esc(prizeFor(x.place,cid))}</span>`:''}</span><span class="sc">${show(x.r)}</span></li>`).join('')}</ol></div>`:''};
   const lb=RS.hide?'':[ec.length>1||prizesOf().some(x=>!x.scope)?box('Overall',''):'',...ec.map(c=>box(c.name,c.id))].join('');
   const pz=prizeLines();
-  if(fin)$('lbBox').innerHTML='';else $('lbBox').innerHTML=(lb?`<h3 style="margin-bottom:10px">Standings</h3><div class="lb">${lb}</div>`:'<p class="muted">Standings appear here once judges start scoring.</p>')+(pz.length?`<div class="card" style="margin-top:12px"><span class="lbl">Prizes</span>${pz.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'');
+  if(fin||(brd&&AQ))$('lbBox').innerHTML='';else $('lbBox').innerHTML=(lb?`<h3 style="margin-bottom:10px">Standings</h3><div class="lb">${lb}</div>`:'<p class="muted">Standings appear here once judges start scoring.</p>')+(pz.length?`<div class="card" style="margin-top:12px"><span class="lbl">Prizes</span>${pz.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'');
   const row=(k,i,kind)=>{const s=slotOf(k);const tags=[s.c?.name,RS.calls[k]&&!RS.st[k]?`called ${RS.calls[k]}×`:'',RS.later?.[k]&&!RS.st[k]?'second chance':'',result(k)!=null?'score '+show(result(k)):''].filter(Boolean).map(esc).join(' · ');
     const a=kind==='q'?(k===c?'':`<button data-now="${esc(k)}">Call</button>`):kind==='u'?`<button data-confk="${esc(k)}">Confirm</button>`:kind==='h'?`<button data-herek="${esc(k)}">Here</button>`:`<button data-back="${esc(k)}">Back in queue</button>`;
     const dg=kind==='q'&&k!==c;return `<li class="${k===c?'live':i===0&&kind==='q'&&!c?'next':''}"${dg?` data-dk="${esc(k)}"`:''}><span class="pos">${dg?`<button type="button" class="hdl" data-drag="q" data-k="${esc(k)}" aria-label="Drag ${esc(s.p.ign)} to a new place, or use the arrow keys" title="Drag to reorder">⠿</button>`:''}${kind==='q'?(k===c?'▶':i+1):''}</span><div><b>${esc(s.p.ign)}</b><div class="t">${tags}</div></div><div class="act">${a}</div></li>`};
@@ -1495,16 +1557,42 @@ let DL;
 async function saveFile(name,data,label){if(!DL){copy(data,label+' copied: downloads aren\'t available here, so paste it into a file');return}
   try{await DL.save({filename:name,data});toast(label+' saved')}catch(err){if(err?.code==='declined')return;copy(data,label+' copied instead: the download didn\'t go through')}}
 const fileBase=()=>(curEv()?.name||'contest').replace(/[^\w-]+/g,'-').replace(/^-|-$/g,'')||'contest';
+// ---- OVERLAY ROLE VIEWS (OV1, Dec 20): the general cards plus one card for a role. Picked with "Overlay for" (Stream setup / overlay page), kept on the device,
+// or set by ?for=j|p|cam|que|ush on the OBS link so each Browser Source can show a different role.
+const OVF={'':'Everyone',j:'Judges',p:'Contestants',cam:'Camera',que:'Queue helper',ush:'Usher'};
+const ovFor=()=>{const q=new URLSearchParams(location.search).get('for');if(q!=null&&q in OVF)return q;let v='';try{v=localStorage.getItem('tr-ovfor')||''}catch(e){}return v in OVF?v:''};
+function setOvFor(v){if(!(v in OVF))v='';try{localStorage.setItem('tr-ovfor',v)}catch(e){}document.querySelectorAll('select[data-ovfor]').forEach(x=>{if(x.value!==v){x.value=v;x.dispatchEvent(new Event('change',{bubbles:true}))}});if(document.body.dataset.v==='overlay'&&RS)renderOverlay()}
+function ovRole(){const f=ovFor();if(!f)return '';const c=RS.cur?slotOf(RS.cur):null,w=waiting(),vo=voteOpen(),card=(l,body)=>`<div class="ovr"><span class="l">${ri(f.length>1?'c':f)} ${l}</span>${body}</div>`,ns=t=>`<span class="n" style="font-size:40px">${esc(t)}</span>`,sl=t=>t?`<span class="s">${esc(t)}</span>`:'',li=(ks,tag)=>`<ol>${ks.map((k,i)=>`<li><b>${i+1}</b>${esc(slotOf(k).p.ign)}${tag(k)?` <span class="s">· ${esc(tag(k))}</span>`:''}</li>`).join('')}</ol>`;
+  const uq=ks=>{const seen=new Set();return ks.filter(k=>{const p=slotOf(k).pid;if(seen.has(p))return false;seen.add(p);return true})};
+  const sec=k=>RS.later?.[k]?(RS.later[k]==='all'?'Last chance':'Second chance'):'';
+  if(f==='j'){if(vo){const v=RS.voting,s=slotOf(v.k),miss=judgesFor(s.cid).filter(j=>jScore(v.k,j.id)==null).map(j=>j.ign);return card('Judges: vote now',ns(s.p.ign)+sl(fmt(Math.max(0,voteLeft()))+' left · Waiting for: '+miss.join(', ')))}
+    if(c&&RS.phase==='on')return card('Judges: score this look',ns(c.p.ign)+sl(c.c?.show?'Look plus pose, emotes and animations':'Look'));
+    if(c)return card('Judges: get ready',ns(c.p.ign)+sl(c.c?.name||''));
+    return w.length?card('Judges: get ready',ns(slotOf(w[0]).p.ign)+sl(slotOf(w[0]).c?.name||'')):''}
+  if(f==='p'){const ks=uq((c&&RS.phase==='calling'?[c.k]:[]).concat(w)).slice(0,4);if(!ks.length)return '';
+    return card('Contestants: get ready'+(RS.where?' · '+esc(RS.where):''),li(ks,k=>k===c?.k?'Go to the runway now':sec(k)))}
+  if(f==='cam'){const k=c?.k||w[0];if(!k)return '';const s=slotOf(k),nx=c?w[0]:w[1];
+    return card('Camera',ns(s.p.ign)+sl([c?(RS.phase==='calling'?'Walking up':fmt(dur()-elapsed())+' left'):'Next up',s.c?.show?'Catch the poses and emotes':'',nx?'Then: '+slotOf(nx).p.ign:''].filter(Boolean).join(' · ')))}
+  if(f==='que'){const ks=uq(w).slice(0,4),nh=notHere();if(!ks.length&&!nh.length)return '';
+    return card('Queue helper: line up',(ks.length?li(ks,sec):'')+(nh.length?sl(nh.length+' not here yet'):''))}
+  if(f==='ush'){const ps=evPeople('p').filter(p=>p.conf),out=ps.filter(p=>!p.here);if(!ps.length)return '';
+    return card('Usher: check-in',ns(`${ps.length-out.length} of ${ps.length} here`)+(out.length&&checkin()?sl('Not here yet: '+out.slice(0,6).map(p=>p.ign).join(', ')+(out.length>6?` and ${out.length-6} more`:'')):''))}
+  return ''}
+const ovSel=id=>`<select id="${id}" data-ovfor aria-label="Overlay for">${Object.entries(OVF).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>`;
 function renderOverlay(){
   if(document.body.dataset.v!=='overlay')return;
   const c=RS.cur?slotOf(RS.cur):null,n=waiting()[0]?slotOf(waiting()[0]):null,cid=c?.cid||n?.cid||'';
   const top=RS.hide?[]:ranked(cid).slice(0,3);
   const rc=roundCid(),cs=catSeq(),rOf=order().filter(k=>slotOf(k).cid===rc);
-  const sub=c?(RS.phase==='calling'?(RS.mode==='auto'&&RS.running?'Starting in '+fmt(Math.max(0,RS.walk*1000-(Date.now()-(RS.callAt||Date.now())))):'Coming to the stage'):fmt(dur()-elapsed())+' left'):'';
+  const cw=c?callWord(c.k):'',sub=c?(RS.phase==='calling'?(RS.mode==='auto'&&RS.running?cw+' · Starting in '+fmt(walkRem()):cw):fmt(dur()-elapsed())+' left'+(!RS.timer.run&&RS.timer.acc?' · Paused':'')):'';
   $('ovIn').innerHTML=(rc?`<div><span class="l">Category ${cs.indexOf(rc)+1} of ${cs.length}</span><span class="n" style="font-size:40px">${esc(catName(rc))}</span><span class="s">${rOf.filter(k=>RS.st[k]).length} of ${rOf.length} presented</span></div>`:'')+(c?`<div><span class="l">${RS.phase==='calling'?'Calling':'Now presenting'}</span><span class="n">${esc(c.p.ign)}</span><span class="s">${esc(sub)}</span></div>`:voteOpen()?`<div><span class="l">Judges are voting</span><span class="n">${esc(slotOf(RS.voting.k).p.ign)}</span><span class="s">${fmt(Math.max(0,voteLeft()))} left</span></div>`:'')
+   +ovRole()
    +(n?`<div><span class="l">Next up</span><span class="n" style="font-size:40px">${esc(n.p.ign)}</span><span class="s">${esc(n.c?.name)}</span></div>`:'')
    +(top.length?`<div><span class="l">Top 3${cid?' · '+esc(catName(cid)):''}</span><ol>${top.map(x=>`<li><b>${x.place}</b>${esc(x.name)} · ${show(x.r)}</li>`).join('')}</ol></div>`:'');
 }
+
+{for(const[w,id]of[['ovForSW','ovForS'],['ovForOW','ovForO']]){const el=$(w);if(el)el.outerHTML=ovSel(id)}
+ document.querySelectorAll('select[data-ovfor]').forEach(x=>{x.value=ovFor();x.addEventListener('change',()=>{if(x.value!==ovFor())setOvFor(x.value)})})}
 function discordText(){
   const c=RS.cur?slotOf(RS.cur):null,w=waiting(),L=[`**${curEv()?.name||'Fashion contest'}**${dWhen()}`];
   if(c)L.push(`**${RS.phase==='calling'?'Calling':'Now presenting'}:** ${c.p.ign} (${c.c?.name||''})`);
@@ -1538,7 +1626,7 @@ function autoStep(){
   if(RS.phase==='on'&&RS.timer.run&&elapsed()>=dur()){if(RS.beep&&!beeped){beeped=true;beep()}runAct(finishCur,'',true)}
 }
 function tick(){
-  tick.m=(tick.m|0)+1;if(tick.m%4===0){autoStep();voteTick();if(document.body.dataset.v==='overlay'&&RS)renderOverlay();const wt=$('walkT');if(wt&&RS?.callAt&&RS.running)wt.textContent='Timer starts in '+fmt(walkRem())}if(document.body.dataset.v==='run'&&(tick.n=(tick.n|0)+1)%40===0)$('phaseBar').innerHTML=phaseBar();const t=$('clockT');if(!t||!RS?.timer.run)return;const rem=dur()-elapsed(),svg=t.closest('svg'),C=2*Math.PI*52;t.textContent=fmt(rem);svg.querySelector('.fg').setAttribute('stroke-dashoffset',C*(1-Math.max(0,Math.min(1,rem/dur()))));svg.classList.toggle('over',rem<0);if(rem<=0&&!beeped){beeped=true;if(RS.beep)beep()}}
+  tick.m=(tick.m|0)+1;if(tick.m%4===0){autoStep();voteTick();if(document.body.dataset.v==='overlay'&&RS)renderOverlay();const wt=$('walkT');if(wt&&RS?.callAt&&RS.running)wt.textContent='Timer starts in '+fmt(walkRem())}if(/^(run|board)$/.test(document.body.dataset.v)&&(tick.n=(tick.n|0)+1)%40===0&&$('phaseBar').innerHTML)$('phaseBar').innerHTML=phaseBar();const t=$('clockT');if(!t||!RS?.timer.run)return;const rem=dur()-elapsed(),svg=t.closest('svg'),C=2*Math.PI*52;t.textContent=fmt(rem);svg.querySelector('.fg').setAttribute('stroke-dashoffset',C*(1-Math.max(0,Math.min(1,rem/dur()))));svg.classList.toggle('over',rem<0);if(rem<=0&&!beeped){beeped=true;if(RS.beep)beep()}}
 let voteWas=false;
 function voteTick(){if(!RS)return;const o=voteOpen();
   if(RS.voting&&!o&&!RS.cur&&RS.mode!=='auto'&&RS.voting.by===DEV){const[n,m]=voteIn();runAct(closeVote,n>=m?'All judges voted':'Voting time is up',true);voteWas=false;return}
@@ -2727,6 +2815,76 @@ body.spart #roBar,body.ro #roBar{order:-1;margin:var(--sp5) var(--sp6) 0}
 .lsw button:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
 .lsw button[aria-pressed=true]{background:var(--cyan);color:var(--oncyan)}
 @media(max-width:640px){header .lsw{order:2;margin-left:0}}
+</style>
+<style>
+/* AU1 AUDIENCE SCREEN: category queue tiles + live stage in audience words; a picked category opens beside a compact live card that never leaves view. Delete to undo. */
+body[data-v=board] #phaseBar{display:flex!important;flex-wrap:wrap;gap:var(--sp2) var(--sp4);justify-content:center;align-items:center;text-align:center;margin-bottom:var(--sp4);color:var(--ink2)}
+body[data-v=board] #phaseBar:empty{display:none!important}
+.aq{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:var(--sp3);margin-bottom:var(--sp5)}
+.aqt{display:grid;gap:2px;justify-items:start;justify-content:stretch;align-content:start;text-align:left;padding:var(--sp3) var(--sp4);min-height:0;height:auto;border-radius:var(--r2);border:2px solid var(--line2);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.aqt b{font:700 20px Rajdhani,sans-serif;line-height:1.15}
+.aqt .t{color:var(--dim)}
+.aqh{display:flex;align-items:center;gap:var(--sp2);font-size:13px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.aqi{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid var(--line2);font:700 13px Rajdhani,sans-serif;color:var(--ink2)}
+.aqi .i{width:14px;height:14px}
+.aqt[data-s=done]{opacity:.62;border-style:solid;border-color:var(--line)}
+.aqt[data-s=done] .aqi{border-color:var(--ok);color:var(--ok)}
+.aqt[data-s=now]{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 14%,var(--panel))}
+.aqt[data-s=now] .aqh{color:var(--cyan)}.aqt[data-s=now] .aqi{background:var(--cyan);border-color:var(--cyan);color:var(--oncyan)}
+.aqt[data-s=next]{border-style:dashed}
+.aqt:hover{border-color:var(--ink2);opacity:1}
+.aqt[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px;opacity:1}
+body[data-v=board] .now .lbl .tag,.alive .lbl .tag{margin-left:var(--sp2);vertical-align:middle}
+body[data-v=board] .anext{display:grid;gap:var(--sp3)}body[data-v=board] .anext:empty{display:none}
+body[data-v=board] .now .chips .chip{padding-right:12px}
+.aud2{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:var(--sp5);align-items:start}
+.alive{position:sticky;top:var(--sp4);display:grid;gap:var(--sp2);background:var(--panel);border:2px solid var(--cyan);border-radius:var(--r3);padding:var(--sp4)}
+body[data-v=board] .alive .who{font:700 32px/1.1 Rajdhani,sans-serif;overflow-wrap:anywhere}
+.alive .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:var(--sp2);animation:aupulse 1.6s ease-in-out infinite}
+@keyframes aupulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.alive .dot{animation:none}}
+.alive .calls i{width:32px;height:32px;font-size:16px;border-width:2px}.alive .calls span{font-size:22px}
+.alive .ring{width:96px!important}
+.alive .timer{gap:var(--sp3);align-items:center}
+.alive button.sm{display:inline-flex;align-items:center;gap:var(--sp1);min-height:var(--hs);padding:0 var(--sp3)}
+.alive button.sm .i{width:16px;height:16px}
+.anx{list-style:none;margin:var(--sp2) 0 0;padding:var(--sp2) 0 0;border-top:1px solid var(--line);display:grid;gap:var(--sp1)}
+.anx li{display:flex;gap:var(--sp2);align-items:baseline;flex-wrap:wrap}.anx b{font:700 18px Rajdhani,sans-serif}
+.aqd{display:grid;gap:var(--sp3);align-content:start}
+.aqd h2{margin:0;font:700 36px/1.1 Rajdhani,sans-serif}
+.aqd h3{margin:var(--sp3) 0 0;font-size:20px}
+.aqb{margin:0;max-width:90ch;color:var(--ink2)}
+.aqd .chip{padding-right:12px}
+.aql{list-style:none;margin:0;padding:0;display:grid}
+.aql li{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;gap:var(--sp3);align-items:center;padding:var(--sp2) 0;border-top:1px solid var(--line)}
+.aql li:first-child{border-top:0}
+.aql .pos{font:700 20px Rajdhani,sans-serif;color:var(--dim);text-align:center}
+.aql b{font:700 20px Rajdhani,sans-serif;overflow-wrap:anywhere}
+.aql .sc{font:700 24px Rajdhani,sans-serif}
+.aql li.live{background:color-mix(in srgb,var(--cyan) 12%,transparent);border-radius:var(--r1)}
+.aql li.live .pos{color:var(--cyan)}
+.aql li.dn b{color:var(--ink2)}
+@media (max-width:900px){
+  .aq{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:var(--sp2);margin-bottom:var(--sp4)}
+  .aqt{flex:0 0 min(70vw,220px);scroll-snap-align:start}
+  .aud2{grid-template-columns:minmax(0,1fr)}
+  .alive{order:-1;top:calc(var(--h) + var(--sp4));z-index:5;gap:var(--sp1);padding:var(--sp3)}
+  body[data-v=board] .alive .who{font-size:24px}.alive .anx,.alive .timer .chips{display:none}
+  .alive .ring{width:64px!important}
+  .alive .calls i{width:26px;height:26px;font-size:14px}.alive .calls span{font-size:18px}
+  .aql li{grid-template-columns:28px minmax(0,1fr) auto;}
+  .aql li>span:nth-child(3):empty{display:none}
+}
+</style>
+<style>
+/* OV1 OVERLAY ROLE VIEWS: picker + the role card (teal border = the role's own card). Delete to undo. */
+.ovfor{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp2) var(--sp3);margin:var(--sp2) 0 var(--sp3)}
+.ovfor .muted{flex-basis:100%;font-size:13px}
+.ovfor>select,.ovfor>.dd{flex:0 1 260px;width:260px;max-width:100%}
+#ovHelp .ovfor{background:var(--panel);border-radius:var(--r3);padding:var(--sp3) var(--sp4);width:max-content;max-width:100%}
+#ovIn>div.ovr{border-color:#5ff2e0}
+#ovIn .l .ri{width:22px;height:22px;vertical-align:-3px;background:#5ff2e0}
+#ovIn ol .s{font-size:20px;color:#a8c1bd}
 </style>
 </body>
 </html>

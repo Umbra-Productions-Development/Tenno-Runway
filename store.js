@@ -546,7 +546,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     if (!me || !isCoKey({ m: me.m, acc })) { slot.append(el('p', { class: 'muted', text: 'Ask the host for the overlay link.' })); return }
     let vk = '';
     const inp = el('input', { readonly: true, 'aria-label': 'Overlay link for OBS', on: { focus: e => e.target.select() } });
-    const link = () => { const ev = document.getElementById('evpick')?.value || ''; return location.origin + location.pathname + '?view=' + vk + (ev ? '&ev=' + encodeURIComponent(ev) : '') + '#overlay-clear' };
+    const link = () => { const ev = document.getElementById('evpick')?.value || '', f = document.getElementById('ovForS')?.value || ''; return location.origin + location.pathname + '?view=' + vk + (ev ? '&ev=' + encodeURIComponent(ev) : '') + (f ? '&for=' + encodeURIComponent(f) : '') + '#overlay-clear' };
     const show = () => { inp.value = vk ? link() : 'Loading\u2026' };
     const cp = el('button', { type: 'button', class: 'pri', text: 'Copy', on: { click: async () => {
       if (!vk) return; try { await navigator.clipboard.writeText(link()); toast('Overlay link copied: paste it in an OBS Browser Source') } catch (e) { inp.select(); toast('Copy blocked, select the link instead') }
@@ -556,7 +556,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       typeof window.ask === 'function' ? window.ask('Make a new overlay link?', 'The old link stops working, so OBS needs the new one.', '', doIt, false) : (confirm(T('Make a new overlay link?') + ' ' + T('The old link stops working, so OBS needs the new one.')) && doIt());
     } } });
     slot.append(el('label', { class: 'wfObsL', text: 'Overlay link for OBS (read-only, keep it private)' }), el('div', { class: 'row wfObsR' }, inp, cp, nw));
-    document.getElementById('evpick')?.addEventListener('change', show);
+    document.getElementById('evpick')?.addEventListener('change', show); document.getElementById('ovForS')?.addEventListener('change', show);
     obsShow = show;  inp.addEventListener('focus', show);
     show();
     rpc('wf_view_key', { p_key: KEY, p_new: false }).then(r => { vk = r.key; show() }, e => { inp.value = e.message });
