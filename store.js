@@ -6,7 +6,7 @@
    The app itself is unchanged; only this file and config.js are added to the page. */
 (() => {
   'use strict';
-  const CFG = window.WARDROBE_CONFIG || {};
+  const CFG = window.TENNO_RUNWAY_CONFIG || window.WARDROBE_CONFIG || {}; // old name still accepted
   const POLL = 3000, POLL_HIDDEN = 15000, FULL_EVERY = 10; // full resync every 10th poll (~30 s)
   const TTL_DAYS = 30;
   const configured = !!(CFG.url && CFG.key) && !/YOUR[-_]/i.test(CFG.url + CFG.key);
@@ -46,11 +46,18 @@
   (() => {
     const old = LS.get('wf-owner', null);
     if (old) { Object.values(old).forEach(o => o && !keys().some(x => x.k === o) && upsert({ k: o, m: 'org', org: '' })); LS.raw('wf-owner', null); LS.raw('wf-recent', null) }
-    if (/[?&]e=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash) } catch (e) {} }
+    if (/[?&]e=/.test(location.search) && !/[?&]view=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash) } catch (e) {} }
   })();
 
-  const me = keys().find(x => x.k === activeK()) || null;
-  const KEY = me ? me.k : '';
+  // An OBS Browser Source opens the overlay with a read-only key in the link (?view=...&ev=...): nothing is saved on that device.
+  const QS = new URLSearchParams(location.search);
+  const VIEW = /^[a-f0-9]{48}$/.test(QS.get('view') || '') ? QS.get('view') : '';
+  if (VIEW) {
+    LS.raw('fcw-role', ''); if (QS.get('ev')) LS.raw('fcw-ev', QS.get('ev'));
+    if (!/^#(overlay|overlay-clear|board)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search + '#overlay-clear') } catch (e) {} }
+  }
+  const me = VIEW ? null : keys().find(x => x.k === activeK()) || null;
+  const KEY = VIEW || (me ? me.k : '');
   // Tell the app who this device is before it starts (it reads these once at load).
   if (me) {
     LS.raw('fcw-role', me.m || '');
@@ -69,6 +76,7 @@
     too_many_new: 'This connection already started 3 organizations today. Try again tomorrow.',
     site_full: 'This site is full right now (200 organizations). Try again in a few days.',
     not_organizer: 'Only an organizer can do that.',
+    read_only: 'This overlay link can\u2019t change anything.',
     too_big: 'This change is too large to save.',
     event_full: 'This organization is full (30,000 records).',
     bad_collection: 'The app tried to save something unknown.',
@@ -136,9 +144,10 @@
     }
     res.docs.forEach(x => { if (apply(x.c, x.i, x.d, x.r)) changed.add(x.c) });
     since = Math.max(since, res.rev || 0); expires = res.expires; orgName = res.org || '';
-    if (!loaded || changed.has('people') || changed.has('events')) describe(res.me || {});
+    if (!VIEW && (!loaded || changed.has('people') || changed.has('events'))) describe(res.me || {});
     if (!loaded) { loaded = true; resolveDb(db) } else changed.forEach(emit);
     mine.update();
+    setTimeout(() => obsShow(), 50);
   }
 
   function setOffline(on) {
@@ -167,8 +176,9 @@
     if (gone) return Promise.reject(new Error(MSG.bad_key));
     const k = c + '/' + id, m = coll(c);
     if (data == null) m.delete(id); else m.set(id, clone(data));
-    pending.set(k, { coll: c, id, data: data == null ? null : m.get(id) });
     emit(c);
+    if (VIEW) return Promise.resolve();  // the overlay link is read-only
+    pending.set(k, { coll: c, id, data: data == null ? null : m.get(id) });
     return inflight.has(k) ? Promise.resolve() : start(k);
   }
 
@@ -236,7 +246,9 @@
     useKey(k, r.m);
   }
   function lost() {
-    if (gone) return; gone = true; clearTimeout(timer); dropKey(KEY); gate('lost');
+    if (gone) return; gone = true; clearTimeout(timer);
+    if (VIEW) { addCss(); document.body.append(el('div', { id: 'wfGate' }, el('div', { class: 'in' }, el('h1', { text: 'This overlay link no longer works' }), el('p', { text: 'Copy the new link from Stream setup in Tenno Runway.' })))); return }
+    dropKey(KEY); gate('lost');
   }
 
   // ---------- screens (styled with the app's own tokens, see DESIGN.md)
@@ -287,6 +299,11 @@
 #wfMine .end{color:var(--bad);background:transparent;border-color:var(--line2)}
 #wfMine .end[hidden]{display:none}
 #wfAddL{display:block;font-size:13px;color:var(--dim);font-weight:600;margin-bottom:var(--sp1)}
+#wfObs{display:grid;gap:var(--sp1);margin:var(--sp2) 0 var(--sp3);max-width:720px}
+#wfObs .wfObsL{font-size:13px;color:var(--dim);font-weight:600}
+#wfObs .wfObsR{display:flex;gap:var(--sp2);flex-wrap:wrap}
+#wfObs input{flex:1 1 280px;min-width:0;height:var(--h);font-size:13px}
+#wfObs button{height:var(--h)}
 body.hosted #codeF[hidden]{display:flex!important}
 body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data-roleout]{display:none!important}
 `;
@@ -386,7 +403,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       setup: ['Almost ready', 'This copy of the app isn\u2019t connected to a database yet.']
     }[kind];
     let body;
-    if (kind === 'setup') body = [el('div', { class: 'box' }, el('p', { text: 'Open config.js and paste your Supabase project URL and publishable key, then reload.' }), el('code', { text: "window.WARDROBE_CONFIG = { url: 'https://\u2026.supabase.co', key: 'sb_publishable_\u2026' };" }))];
+    if (kind === 'setup') body = [el('div', { class: 'box' }, el('p', { text: 'Open config.js and paste your Supabase project URL and publishable key, then reload.' }), el('code', { text: "window.TENNO_RUNWAY_CONFIG = { url: 'https://\u2026.supabase.co', key: 'sb_publishable_\u2026' };" }))];
     else {
       const list = keyList(x => useKey(x.k, x.m));
       body = [list && el('div', { class: 'box' }, el('h2', { text: 'On this device' }), list), joinBox(), orgBox()];
@@ -434,11 +451,34 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     mine.update();
   }
 
+  // ---------- Stream setup: the OBS Browser Source link (organizers only; the page has an empty #wfObs slot)
+  let obsShow = () => {};
+  function addObs() {
+    const slot = document.getElementById('wfObs');
+    if (!slot || !me || me.m !== 'org') { slot && slot.append(el('p', { class: 'muted', text: 'Ask an organizer for the overlay link.' })); return }
+    let vk = '';
+    const inp = el('input', { readonly: true, 'aria-label': 'Overlay link for OBS', on: { focus: e => e.target.select() } });
+    const link = () => { const ev = document.getElementById('evpick')?.value || ''; return location.origin + location.pathname + '?view=' + vk + (ev ? '&ev=' + encodeURIComponent(ev) : '') + '#overlay-clear' };
+    const show = () => { inp.value = vk ? link() : 'Loading\u2026' };
+    const cp = el('button', { type: 'button', class: 'pri', text: 'Copy', on: { click: async () => {
+      if (!vk) return; try { await navigator.clipboard.writeText(link()); toast('Overlay link copied: paste it in an OBS Browser Source') } catch (e) { inp.select(); toast('Copy blocked, select the link instead') }
+    } } });
+    const nw = el('button', { type: 'button', text: 'New link', title: 'Make a new link; the old one stops working', on: { click: () => {
+      const doIt = async () => { try { vk = (await rpc('wf_view_key', { p_key: KEY, p_new: true })).key; show(); toast('New overlay link ready. Update it in OBS.') } catch (e) { toast(e.message) } };
+      typeof window.ask === 'function' ? window.ask('Make a new overlay link?', 'The old link stops working, so OBS needs the new one.', '', doIt, false) : (confirm('Make a new overlay link? The old one stops working.') && doIt());
+    } } });
+    slot.append(el('label', { class: 'wfObsL', text: 'Overlay link for OBS (read-only, keep it private)' }), el('div', { class: 'row wfObsR' }, inp, cp, nw));
+    document.getElementById('evpick')?.addEventListener('change', show);
+    obsShow = show;  inp.addEventListener('focus', show);
+    show();
+    rpc('wf_view_key', { p_key: KEY, p_new: false }).then(r => { vk = r.key; show() }, e => { inp.value = e.message });
+  }
+
   function boot() {
     document.body.classList.add('hosted');
     if (!configured) return gate('setup');
     if (!KEY) return gate('start');
-    addMine();
+    if (!VIEW) { addMine(); addObs() }
     loop();
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', boot) : boot();

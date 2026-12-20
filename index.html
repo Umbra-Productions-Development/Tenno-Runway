@@ -6,7 +6,7 @@
 <script src="config.js"></script>
 <script src="store.js"></script>
 <title>Tenno Runway</title>
-<meta name="claude:search" content="Tenno Runway: one app to run a Warframe fashion contest in a clan dojo. Organizers set up an event with participants, judges and crew by in-game name, add themed categories from a preset menu in free-items-only or paid-allowed versions, optionally as showcase rounds that also judge poses and emotes, set prizes for the top places, with approved cosmetics, check builds, then run the show: a running order with three calls before a no-show, a presentation timer, dojo check-in, judges scoring from a phone score pad, a Results page with tie-breaks, locks, final results and CSV export, a who's-where board of dojo areas, an audience view, a green-screen stream overlay and copyable Discord updates. Dark teal console look with gold and cyan accents.">
+<meta name="claude:search" content="Tenno Runway: one app to run a Warframe fashion contest in a clan dojo. Hosts set up an event with participants, judges and crew by in-game name, add themed categories from a preset menu in free-items-only or paid-allowed versions, optionally as showcase rounds that also judge poses and emotes, set prizes for the top places, with approved cosmetics, check builds, then run the show: a running order with three calls before a no-show, a presentation timer, dojo check-in, judges scoring from a phone score pad, a Results page with tie-breaks, locks, final results and CSV export, a who's-where board of dojo areas, an audience view, a green-screen stream overlay and copyable Discord updates. Dark teal console look with gold and cyan accents.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -202,8 +202,8 @@ body[data-v=board] .who{font-size:clamp(48px,9vw,110px)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--dim)}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<script>/* P3 ROLE ICONS: ri(kind) gives a small icon in front of a name; kind p=contestant, j=judge, c=crew, o=organizer. */
-window.ri=function(k){var L={p:'Contestant',j:'Judge',c:'Crew',o:'Organizer'};k=(k||'').charAt(0);if(k==='m')k='o';if(!L[k])return '';return '<i class="ri ri-'+k+'" role="img" aria-label="'+L[k]+'" title="'+L[k]+'"></i>'};
+<script>/* P3 ROLE ICONS: ri(kind) gives a small icon in front of a name; kind p=contestant, j=judge, c=crew, o=host. */
+window.ri=function(k){var L={p:'Contestant',j:'Judge',c:'Crew',o:'Host'};k=(k||'').charAt(0);if(k==='m')k='o';if(!L[k])return '';return '<i class="ri ri-'+k+'" role="img" aria-label="'+L[k]+'" title="'+L[k]+'"></i>'};
 window.rim=function(m){m=m||'';return ri(m==='org'?'o':m.startsWith('j-')?'j':m.startsWith('c-')?'c':'p')};</script>
 <style id="au">
 /* contestant entry list on My role */
@@ -236,6 +236,11 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
 @media(max-width:640px){.aurow{grid-template-columns:auto minmax(0,1fr);row-gap:var(--sp1)}.aurow .auwhat{grid-column:1/-1}.autools input[type=search]{max-width:none}.autools select{max-width:none;flex:1 1 100%}}
 </style>
 
+<style id="vt">/* judges' voting window */
+.now.vote .chip.ok{border-color:var(--ok);color:var(--ok)}
+.now.vote .chip.ok::after{content:"\2713";margin-left:6px}
+.now.vote .row.timer{align-items:center}
+</style>
 </head>
 <body data-v="setup">
 <header>
@@ -299,10 +304,10 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
       <label class="ck"><input type="checkbox" id="pshow">Showcase round: judges also score pose, emotes and animations</label>
       </section>
       <section>
-      <details id="dojoBox"><summary>Place and timings <span class="muted" style="font:400 14px Inter,sans-serif">where it happens, minutes per presentation, calls, highest score</span></summary>
+      <details id="dojoBox"><summary>Place and timings <span class="muted" style="font:400 14px Inter,sans-serif">where it happens, minutes per presentation, walk-up and voting time, calls, highest score</span></summary>
         <div class="row" style="margin-top:8px"><label style="flex:1 1 320px">Where (dojo room, hub...)<input id="zWhere" placeholder="Clan dojo, Grand hall" autocomplete="off"></label></div>
         <div class="row"><label style="flex:1 1 120px">Minutes per presentation<input id="sMin" type="number" min="0.5" max="30" step="0.5"></label><label style="flex:1 1 120px">Calls before no-show<input id="sCalls" type="number" min="1" max="5"></label><label style="flex:1 1 120px">Highest score<input id="sMax" type="number" min="3" max="100"></label></div>
-        <div class="row"><label style="flex:1 1 160px">Walk-up time in automatic mode (seconds)<input id="sWalk" type="number" min="5" max="300"></label></div>
+        <div class="row"><label style="flex:1 1 160px">Walk-up time in automatic mode (seconds)<input id="sWalk" type="number" min="5" max="300"></label><label style="flex:1 1 160px">Judges' voting time after each look (seconds, 0 = off)<input id="sVote" type="number" min="0" max="300" step="5"></label></div>
       </details>
       </section>
       <section>
@@ -471,7 +476,7 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
 <!-- MY ROLE -->
 <div id="roBar" role="status">View only: your role can look at this page but not change it.</div>
 <div class="wrap" data-view="role">
-  <div class="phead"><h1>My role</h1><p class="muted">Enter the access code the organizer sent you on Discord.</p></div>
+  <div class="phead"><h1>My role</h1><p class="muted">Enter the access code the host sent you on Discord.</p></div>
   <section style="display:block">
     <form id="codeF" class="row" style="max-width:440px"><input id="codeIn" placeholder="Access code, like JDG-7K2M-Q9XR" autocomplete="off" aria-label="Access code" style="flex:1 1 200px;text-transform:uppercase;letter-spacing:.08em"><button class="pri">Enter</button></form>
     <div id="roleWho" class="row" style="margin-top:10px"></div>
@@ -509,7 +514,7 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
   </section>
 </div>
 
-<!-- AUDIT: organizer only. Log of who changed what, and sign-up sources. -->
+<!-- AUDIT: host only. Log of who changed what, and sign-up sources. -->
 <div class="wrap" data-view="audit">
   <div class="evhead"><div class="phead"><h1>Audit</h1><p class="muted">Who changed what, and when, in this event.</p></div></div>
   <section style="display:block">
@@ -538,13 +543,13 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
   </section>
   <section class="sg">
     <h3>1. Stream overlay in OBS</h3>
-    <p class="muted">Use a normal browser window. An OBS Browser Source isn't signed in to Claude, so it can't load the live data.</p>
+    <p class="muted">Use an OBS Browser Source with the overlay link below. The link can only show the overlay: it can't change anything.</p>
+    <div id="wfObs"></div>
     <ol>
-      <li>On the streaming PC, open this app in its own browser window, signed in, and open <a href="#overlay">Stream overlay</a>.</li>
-      <li>Size the window to your stream canvas, for example 1920 x 1080.</li>
-      <li>In OBS, add a <b>Window Capture</b> source and pick that window. If it shows black, set Capture Method to <i>Windows 10 (1903 and up)</i>.</li>
-      <li>Right-click the source, open <b>Filters</b>, add <b>Chroma Key</b> and set Key Color Type to <i>Green</i>.</li>
-      <li>Keep the window open behind others but not minimized, or the capture stops.</li>
+      <li>Pick the event in the top bar, then press <b>Copy</b> on the overlay link.</li>
+      <li>In OBS, add a <b>Browser</b> source, paste the link as the URL, and set Width 1920 and Height 1080.</li>
+      <li>The background is see-through, so no Chroma Key is needed. Put the source above your game capture.</li>
+      <li>If the link ever leaks, press <b>New link</b>: the old one stops working, so paste the new one in OBS.</li>
     </ol>
     <p class="muted">The top 3 stays hidden while "Hide scores from the audience view" is on under Run the show &gt; Live switches.</p>
   </section>
@@ -602,7 +607,7 @@ public class CPHInline
     <h3>Contest-night checklist</h3>
     <ul class="sgck">
       <li><label class="ck"><input type="checkbox">Streamer.bot shows Twitch and OBS connected</label></li>
-      <li><label class="ck"><input type="checkbox">Overlay window is open, signed in and showing in OBS</label></li>
+      <li><label class="ck"><input type="checkbox">Overlay Browser Source shows the right event in OBS</label></li>
       <li><label class="ck"><input type="checkbox">Contest start posted with Copy Discord update</label></li>
       <li><label class="ck"><input type="checkbox">A mod types <code>!onstage Name</code> as each presenter is called</label></li>
       <li><label class="ck"><input type="checkbox">Standings pasted after each category</label></li>
@@ -732,7 +737,7 @@ const srcIco=s=>SRCI[s]?`<span class="srci" role="img" aria-label="${esc(s)}" ti
 const AUK=[['all','All'],['score','Scores'],['people','People'],['show','Show'],['access','Access'],['settings','Settings']];
 const AUI={score:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',show:'<path d="m7 4 13 8-13 8Z"/>',access:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',settings:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'};
 const auIco=t=>`<svg class="aui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AUI[t]||''}</svg>`;
-const auWho=()=>{const m=myRole||'';if(m==='org')return{m,n:'Organizer'};if(m.startsWith('p-')){const p=people.find(x=>x.id===m.slice(2));return{m,n:p?.ign||'A contestant'}}if(m.startsWith('j-')){const p=people.find(x=>x.id===m.slice(2));return{m,n:p?.ign||'A judge'}}
+const auWho=()=>{const m=myRole||'';if(m==='org')return{m,n:'Host'};if(m.startsWith('p-')){const p=people.find(x=>x.id===m.slice(2));return{m,n:p?.ign||'A contestant'}}if(m.startsWith('j-')){const p=people.find(x=>x.id===m.slice(2));return{m,n:p?.ign||'A judge'}}
   if(m.startsWith('c-')){const c=(RS?.crew||runs.find(r=>r.id===selEv)?.crew||[]).find(x=>'c-'+x.id===m);return{m,n:c?.ign||'Crew'}}return{m:'',n:'No access code'}};
 const pName=id=>people.find(x=>x.id===id)?.ign||'someone';
 const kName=k=>{const[p,c]=String(k).split('|');return[pName(p),catName(c)||'a category']};
@@ -751,7 +756,7 @@ function auPeople(a,b){const ev=(b||a)?.ev,nm=(b||a)?.ign,j=(b||a)?.role==='j';
   const ac=pCats(a),bc=pCats(b),add=bc.filter(x=>!ac.includes(x)),rm=ac.filter(x=>!bc.includes(x));
   add.forEach(c=>auAdd(ev,'people',`${j?'Judge '+nm+' now judges':nm+' entered'} ${catName(c)}`));rm.forEach(c=>auAdd(ev,'people',`${j?'Judge '+nm+' no longer judges':nm+' left'} ${catName(c)}`));
   const ak=a.checks||{},bk=b.checks||{};Object.keys(bk).forEach(c=>{if(JSON.stringify(ak[c])!==JSON.stringify(bk[c]))auAdd(ev,'people',`Checked ${nm}'s build for ${catName(c)}: ${bk[c].pass?'approved':'needs changes'}`)})}
-const RSET=[['min','Minutes per presentation'],['callLimit','Calls before no-show'],['max','Highest score'],['walk','Walk-up time (seconds)'],['where','Where it happens'],['beep','Timer sound'],['hide','Hide scores']];
+const RSET=[['min','Minutes per presentation'],['callLimit','Calls before no-show'],['max','Highest score'],['walk','Walk-up time (seconds)'],['vote','Judges\' voting time (seconds)'],['where','Where it happens'],['beep','Timer sound'],['hide','Hide scores']];
 function auRun(a,b){if(!b)return;a=a||{...b,st:{},calls:{},time:{},locks:{},ready:null,final:false,cur:null,phase:'on'};const ev=b.id,st0=a.st||{},st1=b.st||{},c0=a.calls||{},c1=b.calls||{};
   const restart=Object.keys(st0).length&&!Object.keys(st1).length&&!Object.keys(c1).length;
   const r0=a.ready||{},r1=b.ready||{};if(r1.key&&(r1.key!==r0.key||r1.go!==r0.go)){if(!r1.go)auAdd(ev,'show',`Sent a ready check: ${r1.label}`);else if(r0.key===r1.key&&!r0.go)auAdd(ev,'show',`Ready check passed: ${r1.label}`);else auAdd(ev,'show',`Skipped the ready check: ${r1.label}`)}
@@ -761,6 +766,10 @@ function auRun(a,b){if(!b)return;a=a||{...b,st:{},calls:{},time:{},locks:{},read
       if(st1[k]==='done')auAdd(ev,'show',`${n} presented in ${c}`+((b.time||{})[k]?' for '+fmt((b.time||{})[k]):''));
       else if(st1[k]==='out')auAdd(ev,'show',`${n} marked as a no-show in ${c} after ${(c1[k]|0)} call${(c1[k]|0)===1?'':'s'}`);
       else if(!st1[k])auAdd(ev,'show',`${n} is back in the running order (${c})`)});
+    const v0=a.voting,v1=b.voting;
+    if(v1&&(!v0||v0.k!==v1.k)){const[n,c]=kName(v1.k);auAdd(ev,'show',`Judges are voting on ${n} (${c}): ${Math.round(v1.ms/1000)} s`)}
+    else if(v0&&v1&&v0.k===v1.k&&(v1.add|0)>(v0.add|0)){const[n]=kName(v1.k);auAdd(ev,'show',`Added 15 s to the vote on ${n}`)}
+    if(v0&&(!v1||v1.k!==v0.k)){const[n]=kName(v0.k),js=judgesFor(slotOf(v0.k).cid),vn=js.filter(j=>jScore(v0.k,j.id)!=null).length;auAdd(ev,'show',`Voting on ${n} ended: ${vn} of ${js.length} judges voted`)}
     Object.keys(c1).forEach(k=>{if((c1[k]|0)>(c0[k]|0)){const[n,c]=kName(k);auAdd(ev,'show',`Called ${n} (${c}): call ${c1[k]} of ${b.callLimit||3}`)}});}
   const l0=a.locks||{},l1=b.locks||{};new Set([...Object.keys(l0),...Object.keys(l1)]).forEach(c=>{if(!!l0[c]!==!!l1[c])auAdd(ev,'score',l1[c]?`Locked ${catName(c)}: its scores are final`:`Unlocked ${catName(c)}: scores can change again`)});
   if((a.tie||'best')!==(b.tie||'best'))auAdd(ev,'score','Changed the tie rule',a.tie||'best',b.tie||'best');
@@ -776,7 +785,7 @@ const EVK=[[['name'],'the event name',1],[['date','startAt','endAt','end','tz'],
 function auEvent(a,b){if(!b)return;const ev=b.id;if(!a){auAdd(ev,'settings',`Created the event ${b.name||''}`.trim());return}
   EVK.forEach(([ks,l,sc])=>{if(ks.some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])))auAdd(ev,'settings',`Changed ${l}`,sc?AUT(a[ks[0]]):null,sc?AUT(b[ks[0]]):null,'ev-'+ks[0])});
   const c0=a.cats||[],c1=b.cats||[];c1.filter(x=>!c0.includes(x)).forEach(c=>auAdd(ev,'settings',`Put ${catName(c)} in the event`));c0.filter(x=>!c1.includes(x)).forEach(c=>auAdd(ev,'settings',`Took ${catName(c)} out of the event`));
-  if(!a.orgCode&&b.orgCode)auAdd(ev,'access','Made access codes for the organizer, judges and crew')}
+  if(!a.orgCode&&b.orgCode)auAdd(ev,'access','Made access codes for the host, judges and crew')}
 function auCat(a,b){const ev=selEv,x=b||a;if(!x)return;if(!a){auAdd(ev,'settings',`Created the category ${x.name}`);return}if(!b){auAdd(ev,'settings',`Deleted the category ${x.name}`);return}
   if(!(curEv()?.cats||[]).includes(x.id))return;
   if(a.name!==b.name)auAdd(ev,'settings','Renamed a category',AUT(a.name),AUT(b.name),'cn-'+x.id);
@@ -850,7 +859,7 @@ function evCats(){const e=curEv();if(!e)return[];const ids=e.cats||[];return cat
 
 // ---- run state (one doc per event in "runs")
 const ZD={wait:'Waiting room',run:'Runway hall',jt:"Judges' table",gal:'Spectator gallery'};
-const runBlank=id=>({id,order:[],st:{},calls:{},time:{},cur:null,phase:'on',timer:{start:null,acc:0,run:false},min:3,callLimit:3,max:10,beep:true,hide:false,crew:[],zones:{...ZD},mode:'manual',walk:30,running:false,driver:null,callAt:null,lastCid:null,catOrder:null,chatCopy:true,rev:0});
+const runBlank=id=>({id,order:[],st:{},calls:{},time:{},cur:null,phase:'on',timer:{start:null,acc:0,run:false},min:3,callLimit:3,max:10,beep:true,hide:false,crew:[],zones:{...ZD},mode:'manual',walk:30,vote:30,voting:null,running:false,driver:null,callAt:null,lastCid:null,catOrder:null,chatCopy:true,rev:0});
 let DEV;try{DEV=sessionStorage.getItem('fcw-dev')||Math.random().toString(36).slice(2);sessionStorage.setItem('fcw-dev',DEV)}catch(e){DEV=Math.random().toString(36).slice(2)}
 const R=()=>{const r=runs.find(x=>x.id===selEv);return Object.assign(runBlank(selEv),r||{},{zones:{...ZD,...(r?.zones||{})}})};
 let RS=null; // working copy of the current run
@@ -872,9 +881,16 @@ const elapsed=()=>RS.timer.acc+(RS.timer.run&&RS.timer.start?Date.now()-RS.timer
 const dur=()=>Math.max(30,Math.round(RS.min*60))*1000;
 const fmt=ms=>{const neg=ms<0;ms=Math.abs(ms);const s=Math.ceil(ms/1000);return (neg?'+':'')+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function resetTimer(){RS.timer={start:null,acc:0,run:false};beeped=false}
-function callUp(k){resetTimer();RS.cur=k||null;if(k){RS.calls[k]=(RS.calls[k]|0)+1;RS.phase='calling';RS.callAt=Date.now()}}
+const walkRem=()=>Math.max(0,RS.walkLeft!=null?RS.walkLeft:RS.walk*1000-(Date.now()-(RS.callAt||Date.now())));
+function callUp(k){resetTimer();RS.voting=null;RS.walkLeft=null;RS.cur=k||null;if(k){RS.calls[k]=(RS.calls[k]|0)+1;RS.phase='calling';RS.callAt=Date.now()}}
 const advance=()=>callUp(waiting()[0]);
-function finishCur(){if(RS.cur){RS.st[RS.cur]='done';RS.time[RS.cur]=elapsed();RS.lastCid=slotOf(RS.cur).cid}RS.cur=null;resetTimer()}
+function finishCur(){const k=RS.cur;if(k){RS.st[k]='done';RS.time[k]=elapsed();RS.lastCid=slotOf(k).cid}RS.cur=null;resetTimer();RS.voting=k&&(+RS.vote||0)>0&&judgesFor(slotOf(k).cid).length?{k,at:Date.now(),ms:RS.vote*1000,by:DEV,next:false}:null}
+// ---- judges' voting window after each presentation: RS.voting={k,at,ms,by,next,left}; left is set while paused (automatic mode)
+const voteLeft=()=>{const v=RS.voting;return !v?0:v.left!=null?v.left:v.ms-(Date.now()-v.at)};
+const voteIn=()=>{const v=RS.voting;if(!v)return[0,0];const js=judgesFor(slotOf(v.k).cid);return[js.filter(j=>jScore(v.k,j.id)!=null).length,js.length]};
+const voteOpen=()=>{if(!RS?.voting||RS.cur||!slotOf(RS.voting.k).p)return false;const[n,m]=voteIn();return voteLeft()>0&&n<m};
+function closeVote(){const nx=RS.voting?.next;RS.voting=null;if(nx&&RS.mode==='manual'&&waiting().length&&!gate()){advance();chatCopy()}}
+function voteRing(){const v=RS.voting,rem=Math.max(0,voteLeft()),C=2*Math.PI*52,f=Math.min(1,rem/(v?.ms||1));return `<svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Voting time left"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-f)}" transform="rotate(-90 60 60)"/><text x="60" y="60" id="voteC">${fmt(rem)}</text></svg>`}
 const onStage=()=>{RS.phase='on';RS.timer={start:Date.now(),acc:0,run:true};beeped=false};
 
 // ---- scores ("scores" collection, id ev__pid__cid__jid)
@@ -934,11 +950,11 @@ function readyPanel(g){const ms=members(),n=ms.filter(x=>isRdy(g.key,x.m)).lengt
   return `<div class="rdy" data-host><span class="lbl">Ready check · ${esc(g.label)}</span><span>${n} of ${ms.length} ready. They tap "I'm ready" under My role; click a name to mark someone yourself.</span><div class="chips">${ms.map(x=>`<button type="button" class="chip${isRdy(g.key,x.m)?' ok':''}" data-rdyme="${esc(x.m)}" aria-pressed="${isRdy(g.key,x.m)}" title="${esc(x.role)}">${rim(x.m)}${esc(x.ign)}</button>`).join('')}</div><div class="row"><button type="button" class="pri" id="rdyGo"${all?'':' disabled'}>Go</button>${all?'':'<button type="button" id="rdySkip">Go anyway</button>'}</div></div>`}
 // Access codes: role prefix (a label only) + 8 random characters from a 32-letter alphabet (40 bits, crypto random). Shown as JDG-7K2M-Q9XR.
 const CODE_A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',CODE_P={org:'ORG',j:'JDG',p:'CNT',c:'STF'},mkCode=k=>{const b=new Uint8Array(8);crypto.getRandomValues(b);return(CODE_P[k]||'')+Array.from(b,x=>CODE_A[x&31]).join('')},normCode=v=>{v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return v.length===11?v.slice(0,3)+v.slice(3).replace(/O/g,'0').replace(/[IL]/g,'1'):v},codeOk=c=>typeof c==='string'&&c.length===11,fmtCode=c=>codeOk(c)?c.slice(0,3)+'-'+c.slice(3,7)+'-'+c.slice(7):(c||'');
-function codeList(){const e=curEv();return[...(window.claude?.hosted?[]:[{m:'org',ign:'Main organizer',role:'Organizer',code:e?.orgCode}]),...judges().map(j=>({m:'j-'+j.id,ign:j.ign,role:'Judge',code:j.code})),...(RS.crew||[]).map(c=>({m:'c-'+c.id,ign:c.ign,role:c.role||'Crew',code:c.code})),...evPeople('p').map(p=>({m:'p-'+p.id,ign:p.ign,role:'Contestant',code:p.code}))]}
+function codeList(){const e=curEv();return[...(window.claude?.hosted?[]:[{m:'org',ign:'Host',role:'Host',code:e?.orgCode}]),...judges().map(j=>({m:'j-'+j.id,ign:j.ign,role:'Judge',code:j.code})),...(RS.crew||[]).map(c=>({m:'c-'+c.id,ign:c.ign,role:c.role||'Crew',code:c.code})),...evPeople('p').map(p=>({m:'p-'+p.id,ign:p.ign,role:'Contestant',code:p.code}))]}
 function makeCodes(){const e=curEv();if(!e)return;const used=new Set([...events.map(x=>x.orgCode),...people.map(x=>x.code),...runs.flatMap(r=>(r.crew||[]).map(c=>c.code))].filter(Boolean));const nc=k=>{let c;do c=mkCode(k);while(used.has(c));used.add(c);return c};
   if(!codeOk(e.orgCode)){e.orgCode=nc('org');save('events',e)}judges().forEach(j=>{if(!codeOk(j.code)){j.code=nc('j');save('people',j)}});evPeople('p').forEach(p=>{if(!codeOk(p.code)){p.code=nc('p');save('people',p)}});
   if((RS.crew||[]).some(c=>!codeOk(c.code)))runAct(()=>{RS.crew=RS.crew.map(c=>codeOk(c.code)?c:{...c,code:nc('c')})},'',true);render();toast('Access codes ready. Copy them for Discord.')}
-function findCode(v){v=normCode(v);const eq=c=>!!c&&normCode(c)===v;for(const e of events)if(eq(e.orgCode))return{ev:e.id,m:'org',ign:'Main organizer'};for(const p of people)if(eq(p.code))return{ev:p.ev,m:(p.role==='j'?'j-':'p-')+p.id,ign:p.ign};for(const r of runs)for(const c of r.crew||[])if(eq(c.code))return{ev:r.id,m:'c-'+c.id,ign:c.ign};return null}
+function findCode(v){v=normCode(v);const eq=c=>!!c&&normCode(c)===v;for(const e of events)if(eq(e.orgCode))return{ev:e.id,m:'org',ign:'Host'};for(const p of people)if(eq(p.code))return{ev:p.ev,m:(p.role==='j'?'j-':'p-')+p.id,ign:p.ign};for(const r of runs)for(const c of r.crew||[])if(eq(c.code))return{ev:r.id,m:'c-'+c.id,ign:c.ign};return null}
 function setRoleTo(m){myRole=m;try{localStorage.setItem('fcw-role',m)}catch(err){}if(m.startsWith('j-')){me=m.slice(2);try{localStorage.setItem('fcw-judge',me)}catch(err){}}render()}
 function codesText(){const e=curEv();return[`**${e?.name||'Fashion contest'}** · access codes`,'Open '+location.href.split('#')[0]+' and type your code on the first page. Send each person only their own code.','',...codeList().filter(x=>codeOk(x.code)).map(x=>`${x.ign} (${x.role}): \`${fmtCode(x.code)}\``)].join('\n')}
 // ---- page access per role: event.perms={j:{view:'edit'|'view'|'none'},c:{...}}, on when event.lock. Convenience, not security.
@@ -958,32 +974,32 @@ const PERM0={j:{setup:'view',people:'view',cats:'view',check:'none',run:'none',j
 const roleKind=()=>myRole==='org'?'org':myRole.startsWith('j-')?'j':myRole.startsWith('p-')?'p':myRole.startsWith('c-')?crewKind((RS?.crew||[]).find(x=>'c-'+x.id===myRole)):'';
 const roleHome=()=>{const k=roleKind();return k==='j'&&perm('judge')!=='none'?'judge':k&&k!=='org'?'role':'setup'};
 // Judges and crew always get their role's pages (menu shows only those). event.lock = visitors without a code see only My role and the Audience screen.
-function perm(v){const e=curEv();if(['role','board','overlay-clear'].includes(v))return 'edit';const k=roleKind();if(k==='org')return 'edit';if(!k)return e?.lock||window.claude?.hosted?'none':'edit';if(!e)return 'edit';const pv=v==='overlay'?'stream':v;return e.perms?.[k]?.[pv]||PERM0[k]?.[pv]||'none'}
+function perm(v){const e=curEv();if(['role','board','overlay-clear'].includes(v)||(v==='overlay'&&document.body.classList.contains('clear')))return 'edit';const k=roleKind();if(k==='org')return 'edit';if(!k)return e?.lock||window.claude?.hosted?'none':'edit';if(!e)return 'edit';const pv=v==='overlay'?'stream':v;return e.perms?.[k]?.[pv]||PERM0[k]?.[pv]||'none'}
 function applyPerms(){const v=document.body.dataset.v,k=roleKind();document.querySelectorAll('nav a[data-nav]').forEach(a=>{a.hidden=perm(a.dataset.nav)==='none'});
   document.querySelectorAll('nav span.g').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.matches('span.g')){if(!n.hidden)any=true;n=n.nextElementSibling}g.hidden=!any});
   document.body.classList.toggle('rolelim',!!k&&k!=='org');
   if(perm(v)==='none'&&v!=='role'){const h=perm(roleHome())==='none'?'role':roleHome();try{history.replaceState(null,'','#'+h)}catch(err){}route(h);return}
   document.body.classList.toggle('ro',perm(v)==='view');const rb=$('roBar');if(rb&&rb.parentElement!==document.querySelector(`main [data-view~="${v}"]`)?.parentElement){const w=document.querySelector(`main .wrap[data-view~="${v}"]`);if(w)w.prepend(rb)}}
-function permTable(){const e=curEv(),lk=!!e?.lock,K=['j','cam','que','ush','c','p'];return `<div class="card"><span class="lbl">What each role sees</span><span class="muted">On their own device, judges and crew get only these pages in the menu once they enter their code or pick their name. You, the main organizer, always see everything.</span><div class="scroll"><table class="stack ptab"><thead><tr><th>Page</th>${K.map(k=>`<th>${RK[k]}</th>`).join('')}</tr></thead><tbody>${PAGES.map(([v,n])=>`<tr><td>${n}</td>${K.map(k=>`<td><select data-perm="${k}|${v}" aria-label="${n} for ${RK[k]}">${[['edit','Can change'],['view','View only'],['none','Hidden']].map(([o,l])=>`<option value="${o}"${(e?.perms?.[k]?.[v]||PERM0[k][v])===o?' selected':''}>${l}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}</tbody></table></div><label class="ck"><input type="checkbox" id="permLock"${lk?' checked':''}>Visitors without a code see only My role and the Audience screen</label>${lk?`<span class="muted">On another device, sign in with your organization name and password.</span>`:''}</div>`}
+function permTable(){const e=curEv(),lk=!!e?.lock,K=['j','cam','que','ush','c','p'];return `<div class="card"><span class="lbl">What each role sees</span><span class="muted">On their own device, judges and crew get only these pages in the menu once they enter their code or pick their name. You, the host, always see everything.</span><div class="scroll"><table class="stack ptab"><thead><tr><th>Page</th>${K.map(k=>`<th>${RK[k]}</th>`).join('')}</tr></thead><tbody>${PAGES.map(([v,n])=>`<tr><td>${n}</td>${K.map(k=>`<td><select data-perm="${k}|${v}" aria-label="${n} for ${RK[k]}">${[['edit','Can change'],['view','View only'],['none','Hidden']].map(([o,l])=>`<option value="${o}"${(e?.perms?.[k]?.[v]||PERM0[k][v])===o?' selected':''}>${l}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}</tbody></table></div><label class="ck"><input type="checkbox" id="permLock"${lk?' checked':''}>Visitors without a code see only My role and the Audience screen</label>${lk?`<span class="muted">On another device, sign in with your organization name and password.</span>`:''}</div>`}
 function renderRole(){
   const ms=members(),prev=myRole;
   const cl=codeList(),anyCode=cl.some(x=>x.code);
-  const meP=myRole.startsWith('p-')?people.find(x=>'p-'+x.id===myRole):null;const who=myRole&&(myRole==='org'?{ign:'Main organizer'}:meP?{ign:meP.ign}:ms.find(x=>x.m===myRole));$('roleWho').innerHTML=who?`<span>You are <b>${rim(myRole)}${esc(who.ign)}</b> on this device.</span><button type="button" id="roleOut">Not you? Switch</button>`:'';$('roleAlt').hidden=anyCode||!!who;$('codeF').hidden=!!who;
-  $('roleMe').innerHTML='<option value="">Choose…</option>'+(curEv()?.orgCode?'':'<option value="org">Main organizer</option>')+ms.map(x=>`<option value="${esc(x.m)}">${esc(x.ign)} (${esc(x.role)})</option>`).join('');
+  const meP=myRole.startsWith('p-')?people.find(x=>'p-'+x.id===myRole):null;const who=myRole&&(myRole==='org'?{ign:'Host'}:meP?{ign:meP.ign}:ms.find(x=>x.m===myRole));$('roleWho').innerHTML=who?`<span>You are <b>${rim(myRole)}${esc(who.ign)}</b> on this device.</span><button type="button" id="roleOut">Not you? Switch</button>`:'';$('roleAlt').hidden=anyCode||!!who;$('codeF').hidden=!!who;
+  $('roleMe').innerHTML='<option value="">Choose…</option>'+(curEv()?.orgCode?'':'<option value="org">Host</option>')+ms.map(x=>`<option value="${esc(x.m)}">${esc(x.ign)} (${esc(x.role)})</option>`).join('');
   $('roleMe').value=[...$('roleMe').options].some(o=>o.value===prev)?prev:'';
   const B=$('roleBody');if(!curEv()){B.innerHTML='<p class="muted">Add an event first.</p>';return}
   const Z=RS.zones,c=RS.cur?slotOf(RS.cur):null,w=waiting(),og=openGate();
-  const nowCard=`<div class="card"><span class="lbl">On stage</span><span class="n">${c?esc(c.p.ign):'Nobody yet'}</span><span class="muted">${c?esc(c.c?.name||'')+(RS.phase==='calling'?' · being called':' · presenting'):''}${w[0]?(c?' · next: ':'Next: ')+esc(slotOf(w[0]).p.ign):''}</span></div>`;
+  const nowCard=`<div class="card"><span class="lbl">On stage</span><span class="n">${c?esc(c.p.ign):'Nobody yet'}</span><span class="muted">${c?esc(c.c?.name||'')+(RS.phase==='calling'?' · being called':' · presenting'):voteOpen()?'Judges are voting on '+esc(slotOf(RS.voting.k).p.ign):''}${w[0]?(c?' · next: ':'Next: ')+esc(slotOf(w[0]).p.ign):''}</span></div>`;
   if(!myRole){B.innerHTML='<p class="muted">Pick your name above to see your job and answer ready checks.</p>'+nowCard;return}
-  if(myRole==='org'){const g=gate();const codes=`<div class="card"><span class="lbl">Access codes for Discord</span><span class="muted">Each judge, staff member and contestant enters their code under My role, and it sets their role on that device. The first letters show the role: JDG judge, STF staff, CNT contestant. On this site each code is that person's key, so send it only to them.</span><table class="stack"><thead><tr><th>Who</th><th>Code</th></tr></thead><tbody>${cl.map(x=>`<tr><td><b title="${esc(x.role)}">${rim(x.m)}${esc(x.ign)}</b></td><td><code>${codeOk(x.code)?esc(fmtCode(x.code)):'not made yet'}</code></td></tr>`).join('')}</tbody></table><div class="row">${cl.some(x=>!codeOk(x.code))?'<button type="button" class="pri" id="mkCodes">Make access codes</button>':''}${anyCode?'<button type="button" id="cpCodes">Copy codes for Discord</button>':''}</div></div>`;B.innerHTML=codes+permTable()+`<div class="card"><span class="lbl">Your job</span><span class="n">Main organizer</span><span class="muted">You start the show and move each step. In manual mode the app asks the team for ready before the first call and before each new category.</span><a class="go" href="#run">Open Run the show</a></div>${og?`<div class="card"><span class="lbl">Ready check open</span><span>${esc(og.label)}: ${ms.filter(x=>isRdy(og.key,x.m)).length} of ${ms.length} ready</span></div>`:g?`<div class="card"><span class="lbl">Next step needs a ready check</span><span>${esc(g.label)}</span></div>`:''}${nowCard}`;return}
-  if(myRole.startsWith('p-')){B.innerHTML=meP?contestantCards(meP)+nowCard:'<p class="muted">You are no longer in this event. Ask the organizer.</p>';return}
+  if(myRole==='org'){const g=gate();const codes=`<div class="card"><span class="lbl">Access codes for Discord</span><span class="muted">Each judge, crew member and contestant enters their code under My role, and it sets their role on that device. The first letters show the role: JDG judge, STF crew, CNT contestant. On this site each code is that person's key, so send it only to them.</span><table class="stack"><thead><tr><th>Who</th><th>Code</th></tr></thead><tbody>${cl.map(x=>`<tr><td><b title="${esc(x.role)}">${rim(x.m)}${esc(x.ign)}</b></td><td><code>${codeOk(x.code)?esc(fmtCode(x.code)):'not made yet'}</code></td></tr>`).join('')}</tbody></table><div class="row">${cl.some(x=>!codeOk(x.code))?'<button type="button" class="pri" id="mkCodes">Make access codes</button>':''}${anyCode?'<button type="button" id="cpCodes">Copy codes for Discord</button>':''}</div></div>`;B.innerHTML=codes+permTable()+`<div class="card"><span class="lbl">Your job</span><span class="n">Host</span><span class="muted">You start the show and move each step. In manual mode the app asks the team for ready before the first call and before each new category.</span><a class="go" href="#run">Open Run the show</a></div>${og?`<div class="card"><span class="lbl">Ready check open</span><span>${esc(og.label)}: ${ms.filter(x=>isRdy(og.key,x.m)).length} of ${ms.length} ready</span></div>`:g?`<div class="card"><span class="lbl">Next step needs a ready check</span><span>${esc(g.label)}</span></div>`:''}${nowCard}`;return}
+  if(myRole.startsWith('p-')){B.innerHTML=meP?contestantCards(meP)+nowCard:'<p class="muted">You are no longer in this event. Ask the host.</p>';return}
   const meM=ms.find(x=>x.m===myRole);if(!meM){B.innerHTML='<p class="muted">That person is no longer in this event. Pick again.</p>';return}
   const job=myRole.startsWith('j-')?`<div class="card"><span class="lbl">Your job</span><span class="n">${ri('j')}Judge</span><span class="muted">${RS.where?'Be at '+esc(RS.where)+'. ':''}Score each look as it's presented.</span><a class="go" href="#judge">Open Judge scoring</a></div>`:(()=>{const cm0=(RS.crew||[]).find(x=>'c-'+x.id===myRole)||{},P=CREWP[crewKind(cm0)]||{},cm={...cm0,where:cm0.where||P.where,why:cm0.why||P.why};return `<div class="card"><span class="lbl">Your job</span><span class="n">${ri('c')}${esc(cm.role||'Crew')}</span>${cm.where?`<span>Where: ${esc(cm.where)}</span>`:''}${cm.when?`<span>When: ${esc(cm.when)}</span>`:''}${cm.why?`<span class="muted">${esc(cm.why)}</span>`:''}${(g=>g?`<a class="go" href="${g[0]}">${g[1]}</a>`:'')({cam:['#run','Open Run the show'],que:['#run','Open Run the show'],ush:['#people','Open People to check people in']}[crewKind(cm)])}</div>`})();
-  const rd=og?(isRdy(og.key,myRole)?`<div class="rdy"><span class="lbl">${esc(og.label)}</span><span class="n" style="color:var(--ok)">You're marked ready ✓</span><button type="button" data-rdyme="${esc(myRole)}">I'm not ready after all</button></div>`:`<div class="rdy"><span class="lbl">The organizer asks: ready?</span><span>${esc(og.label)}</span><button type="button" class="pri bigbtn" data-rdyme="${esc(myRole)}">I'm ready</button></div>`):'<p class="muted">No ready check right now. When the organizer asks, a big "I\'m ready" button shows up here.</p>';
+  const rd=og?(isRdy(og.key,myRole)?`<div class="rdy"><span class="lbl">${esc(og.label)}</span><span class="n" style="color:var(--ok)">You're marked ready ✓</span><button type="button" data-rdyme="${esc(myRole)}">I'm not ready after all</button></div>`:`<div class="rdy"><span class="lbl">The host asks: ready?</span><span>${esc(og.label)}</span><button type="button" class="pri bigbtn" data-rdyme="${esc(myRole)}">I'm ready</button></div>`):'<p class="muted">No ready check right now. When the host asks, a big "I\'m ready" button shows up here.</p>';
   B.innerHTML=rd+job+nowCard}
 function contestantCards(p){const ks=order().filter(k=>slotOf(k).pid===p.id),w=waiting(),where=RS.where?' Go to '+esc(RS.where)+'.':'';
-  const line=k=>{const c=slotOf(k).c,st=RS.st?.[k],i=w.indexOf(k);const t=RS.cur===k?(RS.phase==='calling'?'<b style="color:var(--ok)">You are being called now.</b>'+where:'<b>You are on stage.</b>'):st==='done'?'Done. Thanks!':st==='out'?'Missed your turn.':i===0?'<b>You are next.</b>'+where:i>0?i+(i===1?' look':' looks')+' before you':'Waiting to be checked in';return `<li><span>${esc(c?.name||'Category')}</span><span class="muted">${t}</span></li>`};
-  return `<div class="card"><span class="lbl">Your entry</span><span class="n">${ri('p')}${esc(p.ign)}</span>${ks.length?`<ul class="ctl">${ks.map(line).join('')}</ul>`:'<span class="muted">You are not in a category yet. Ask the organizer.</span>'}${perm('cats')!=='none'?'<a class="go" href="#cats">See what each category allows</a>':''}</div>`}
+  const line=k=>{const c=slotOf(k).c,st=RS.st?.[k],i=w.indexOf(k);const t=RS.cur===k?(RS.phase==='calling'?'<b style="color:var(--ok)">You are being called now.</b>'+where:'<b>You are on stage.</b>'):st==='done'?(voteOpen()&&RS.voting.k===k?'Done. The judges are voting now.':'Done. Thanks!'):st==='out'?'Missed your turn.':i===0?'<b>You are next.</b>'+where:i>0?i+(i===1?' look':' looks')+' before you':'Waiting to be checked in';return `<li><span>${esc(c?.name||'Category')}</span><span class="muted">${t}</span></li>`};
+  return `<div class="card"><span class="lbl">Your entry</span><span class="n">${ri('p')}${esc(p.ign)}</span>${ks.length?`<ul class="ctl">${ks.map(line).join('')}</ul>`:'<span class="muted">You are not in a category yet. Ask the host.</span>'}${perm('cats')!=='none'?'<a class="go" href="#cats">See what each category allows</a>':''}</div>`}
 // ---- prizes: event.prizes=[{from,to,what,scope,split}], prizeNone. Only places 1-3, one each, are editable for now.
 const prizesOf=()=>curEv()?.prizes||[];
 function prizeFor(place,cid){const e=curEv();if(!e||e.prizeNone)return '';const want=cid?'cat':'';const p=prizesOf().find(x=>(x.scope||'')===want&&place>=x.from&&place<=x.to&&x.what);return p?p.what:''}
@@ -1113,11 +1129,15 @@ function stage(){
   let now;
   if(c&&RS.phase==='calling'){const n=RS.calls[c.k]|0,lim=RS.callLimit;
     now=`<div class="now"><span class="lbl">Calling to the stage</span><span class="who">${esc(c.p.ign)}</span><span class="muted">${esc(c.c?.name)}${srcTag(c.p)}</span>
-    <div class="calls">${Array.from({length:lim},(_,i)=>`<i class="${i<n?'on':''}">${i+1}</i>`).join('')}<span>Call ${n} of ${lim}</span></div>${auto&&RS.running?`<span class="big" id="walkT">Timer starts in ${fmt(walkLeft)}</span>`:''}
+    <div class="calls">${Array.from({length:lim},(_,i)=>`<i class="${i<n?'on':''}">${i+1}</i>`).join('')}<span>Call ${n} of ${lim}</span></div>${auto?`<div class="row"><span class="big" id="walkT">${RS.running?'Timer starts in '+fmt(walkRem()):'Walk-up paused at '+fmt(walkRem())}</span><button type="button" id="wReset" class="ic only" data-host title="Restart walk-up time" aria-label="Restart walk-up time">${ico('restart')}</button></div>`:''}
     <div class="row" data-host><button type="button" class="pri" id="bHere">On stage, start timer</button>${n<lim?`<button type="button" id="bAgain">Call again (${n+1} of ${lim})</button><button type="button" id="bLater">Call later</button>`:`<button type="button" class="hot" id="bNo">Out of calls: no-show</button>`}</div>${cpRow(c.p.ign,1)}</div>`}
   else if(c){now=`<div class="now"><span class="lbl">On the runway now</span><span class="who">${esc(c.p.ign)}</span><span class="muted">${esc(c.c?.name)}${srcTag(c.p)}${c.c?.show?' · judged on look plus pose, emotes and animations':''}</span>
     <div class="row timer">${ring()}<div class="row" data-host>${auto?'':`<button type="button" id="tRun">${RS.timer.run?'Pause':(RS.timer.acc?'Resume':'Start timer')}</button>`}<button type="button" id="tAdd">+30 s</button><button type="button" id="tReset" class="ic only" title="Restart time" aria-label="Restart time">${ico('restart')}</button></div></div>
-    <div class="row" data-host><button type="button" class="pri" id="bDone">Done, call next</button><button type="button" id="bDoneOnly" title="Finish without calling anyone yet">Done</button></div>${cpRow(c.p.ign,0)}${auto&&RS.running?'<span class="muted">The next entrant is called when time runs out.</span>':''}</div>`}
+    <div class="row" data-host><button type="button" class="pri" id="bDone"${(+RS.vote||0)>0?` title="Judges get ${RS.vote} s to vote, then the next entrant is called"`:''}>Done, call next</button><button type="button" id="bDoneOnly" title="Finish without calling anyone yet">Done</button></div>${cpRow(c.p.ign,0)}${auto&&RS.running?'<span class="muted">The next entrant is called when time runs out.</span>':''}</div>`}
+  else if(voteOpen()){const v=RS.voting,s=slotOf(v.k),[vn,vm]=voteIn(),nxt=w[0]?slotOf(w[0]).p.ign:'';
+    now=`<div class="now vote"><span class="lbl">Judges are voting</span><span class="who">${esc(s.p.ign)}</span><span class="muted">${esc(s.c?.name)} · ${vn} of ${vm} judges voted</span>
+    <div class="row timer">${voteRing()}<div class="chips">${judgesFor(s.cid).map(j=>`<span class="chip j${jScore(v.k,j.id)!=null?' ok':''}" style="padding-right:12px" title="${jScore(v.k,j.id)!=null?'Voted':'Still voting'}">${ri('j')}${esc(j.ign)}</span>`).join('')}</div></div>
+    <div class="row" data-host><button type="button" ${auto?'':'class="pri" '}id="vEnd">End voting${v.next&&nxt&&!auto?', call '+esc(nxt):''}</button><button type="button" id="vAdd">+15 s</button><button type="button" id="vReset" class="ic only" title="Restart voting time" aria-label="Restart voting time">${ico('restart')}</button></div><span class="muted">${auto?(RS.running?(nxt?'Then '+esc(nxt)+' is called.':'Then the round ends.'):'Paused. Press Play to go on.'):v.next&&nxt?'Then '+esc(nxt)+' is called.':'Voting ends when time runs out or every judge has voted.'}</span></div>`}
   else{const g=gate();let act='';
     if(w.length)act=g?readyPanel(g):auto?(RS.running?'':`<span class="muted">Press Play at the top to call ${esc(slotOf(w[0]).p.ign)}.</span>`):`<div class="row" data-host><button type="button" class="pri" id="bCall">Call ${esc(slotOf(w[0]).p.ign)} up</button></div>`;
     now=`<div class="now"><span class="lbl">Stage is empty</span><span class="who">${w.length?'Ready to call':nh.length?'Waiting for arrivals':'All done'}</span><span class="muted">${w.length} presentation${w.length===1?'':'s'} waiting · ${done} presented${out?` · ${out} no-show`:''}${nh.length?` · ${nh.length} not here yet`:''}${unc?` · ${unc} not confirmed`:''}</span>${act}</div>`}
@@ -1125,7 +1145,7 @@ function stage(){
   const started=o.some(k=>RS.st[k]),ec=new Set(e.cats||[]),cps=evPeople('p').filter(p=>p.conf&&pCats(p).some(x=>ec.has(x))),nIn=cps.filter(p=>p.here).length,ph=curPhase(e);
   const ci=cps.length&&(!started||(checkin()&&nIn<cps.length))?`<div class="card ci" data-host><div class="row between"><span class="lbl">Check-in${ph&&/arriv/i.test(ph.name)?' · '+esc(ph.name)+' phase':''}</span><span class="muted">${nIn} of ${cps.length} here</span></div><div class="chips">${cps.map(p=>`<button type="button" class="tg" data-here="${esc(p.id)}" aria-pressed="${!!p.here}">${esc(p.ign)}</button>`).join('')}</div><span class="t">${checkin()?'Only people who are here get called. Tap a name when they reach the dojo.':'Optional: tap each name as they reach the dojo. Once you tick anyone, only people who are here get called.'}</span></div>`:'';
   const js=judges();
-  return `${bar}${round}${started?'':ci}<div class="stage">${now}<div style="display:grid;gap:10px">${nx(w[0],c?'Up next':'First up')||'<div class="card"><span class="lbl">Up next</span><span class="n">Nobody waiting</span></div>'}${nx(w[1],'Then',true)}${js.length?`<div class="card"><span class="lbl">Judges</span><div class="chips">${js.map(j=>`<span class="chip j" style="padding-right:12px">${ri('j')}${esc(j.ign)}</span>`).join('')}</div></div>`:''}</div></div>${started?ci:''}`;
+  return `${bar}${round}${started?'':ci}<div class="stage">${now}<div style="display:grid;gap:10px">${nx(w[0],c||voteOpen()?'Up next':'First up')||'<div class="card"><span class="lbl">Up next</span><span class="n">Nobody waiting</span></div>'}${nx(w[1],'Then',true)}${js.length?`<div class="card"><span class="lbl">Judges</span><div class="chips">${js.map(j=>`<span class="chip j" style="padding-right:12px">${ri('j')}${esc(j.ign)}</span>`).join('')}</div></div>`:''}</div></div>${started?ci:''}`;
 }
 // Final results: top 5 per category plus overall, with prizes; used on Results and on the audience screen
 function finalHTML(){const ec=evCats();
@@ -1155,14 +1175,14 @@ function renderRun(){
   // who's where
   const A={run:'On stage',jt:'Judges',wait:'Waiting to present',gal:'Finished'},Z=A,areas=new Map([[A.run,[]],[A.jt,[]],[A.wait,[]],[A.gal,[]]]);const add=(z,n,d,hot,r)=>{z=z||'Anywhere';if(!areas.has(z))areas.set(z,[]);areas.get(z).push({n,d,hot,r})};
   if(c){const s=slotOf(c);add(Z.run,s.p.ign,(RS.phase==='calling'?'Being called up':'Presenting')+' · '+(s.c?.name||''),1,'p')}
-  judges().forEach(j=>add(Z.jt,j.ign,'',0,'j'));
+  {const vo=voteOpen(),vk=vo?RS.voting.k:null;judges().forEach(j=>add(Z.jt,j.ign,vo&&judgesFor(slotOf(vk).cid).some(x=>x.id===j.id)?(jScore(vk,j.id)!=null?'Voted on ':'Voting on ')+slotOf(vk).p.ign:'',0,'j'))}
   const seen=new Set();w.forEach((k,i)=>{const s=slotOf(k);if(seen.has(s.pid)||s.pid===slotOf(c||'|').pid)return;seen.add(s.pid);add(Z.wait,s.p.ign,i===0?'Next up, get ready':`${i+1} in line`,0,'p')});
   evPeople('p').filter(p=>!seen.has(p.id)&&p.id!==slotOf(c||'|').pid&&pCats(p).some(cid=>RS.st[sk(p.id,cid)]==='done')&&pCats(p).every(cid=>RS.st[sk(p.id,cid)])).forEach(p=>add(Z.gal,p.ign,'Finished presenting',0,'p'));
   const seenNh=new Set();notHere().forEach(k=>{const s=slotOf(k);if(seenNh.has(s.pid)||seen.has(s.pid))return;seenNh.add(s.pid);add('Not here yet',s.p.ign,'Confirmed, not checked in',0,'p')});
   (RS.crew||[]).forEach(m=>add(m.where||'Crew',m.ign,[m.role,m.when].filter(Boolean).join(', '),0,'c'));
   $('zones').innerHTML=[...areas].map(([z,it])=>`<div class="zone${it.some(x=>x.hot)?' hot':''}"><h3 style="font-size:20px">${esc(z)}</h3><span class="muted">${it.length} ${it.length===1?'person':'people'}</span><ul>${it.slice(0,8).map(x=>`<li><b>${ri(x.r)}${esc(x.n)}</b>${x.d?`<span>${esc(x.d)}</span>`:''}</li>`).join('')}${it.length>8?`<li><span>and ${it.length-8} more</span></li>`:''}</ul></div>`).join('');
   const fa=document.activeElement?.id;if(fa!=='zWhere')$('zWhere').value=RS.where||'';
-  [['sMin','min'],['sCalls','callLimit'],['sMax','max']].forEach(([i,k])=>{if(fa!==i)$(i).value=RS[k]});$('sHide').checked=!!RS.hide;$('sChat').checked=RS.chatCopy!==false;if(fa!=='sWalk')$('sWalk').value=RS.walk||30;$('sBeep').checked=!!RS.beep;
+  [['sMin','min'],['sCalls','callLimit'],['sMax','max']].forEach(([i,k])=>{if(fa!==i)$(i).value=RS[k]});$('sHide').checked=!!RS.hide;$('sChat').checked=RS.chatCopy!==false;if(fa!=='sWalk')$('sWalk').value=RS.walk||30;if(fa!=='sVote')$('sVote').value=RS.vote??30;$('sBeep').checked=!!RS.beep;
 }
 function renderRes(){
   if(!RS)return;const ec=evCats(),rule=RS.tie||'best';if(stTab&&!ec.some(c=>c.id===stTab))stTab='';
@@ -1209,13 +1229,14 @@ function renderOverlay(){
   const top=RS.hide?[]:ranked(cid).slice(0,3);
   const rc=roundCid(),cs=catSeq(),rOf=order().filter(k=>slotOf(k).cid===rc);
   const sub=c?(RS.phase==='calling'?(RS.mode==='auto'&&RS.running?'Starting in '+fmt(Math.max(0,RS.walk*1000-(Date.now()-(RS.callAt||Date.now())))):'Coming to the stage'):fmt(dur()-elapsed())+' left'):'';
-  $('ovIn').innerHTML=(rc?`<div><span class="l">Category ${cs.indexOf(rc)+1} of ${cs.length}</span><span class="n" style="font-size:40px">${esc(catName(rc))}</span><span class="s">${rOf.filter(k=>RS.st[k]).length} of ${rOf.length} presented</span></div>`:'')+(c?`<div><span class="l">${RS.phase==='calling'?'Calling':'Now presenting'}</span><span class="n">${esc(c.p.ign)}</span><span class="s">${esc(sub)}</span></div>`:'')
+  $('ovIn').innerHTML=(rc?`<div><span class="l">Category ${cs.indexOf(rc)+1} of ${cs.length}</span><span class="n" style="font-size:40px">${esc(catName(rc))}</span><span class="s">${rOf.filter(k=>RS.st[k]).length} of ${rOf.length} presented</span></div>`:'')+(c?`<div><span class="l">${RS.phase==='calling'?'Calling':'Now presenting'}</span><span class="n">${esc(c.p.ign)}</span><span class="s">${esc(sub)}</span></div>`:voteOpen()?`<div><span class="l">Judges are voting</span><span class="n">${esc(slotOf(RS.voting.k).p.ign)}</span><span class="s">${fmt(Math.max(0,voteLeft()))} left</span></div>`:'')
    +(n?`<div><span class="l">Next up</span><span class="n" style="font-size:40px">${esc(n.p.ign)}</span><span class="s">${esc(n.c?.name)}</span></div>`:'')
    +(top.length?`<div><span class="l">Top 3${cid?' · '+esc(catName(cid)):''}</span><ol>${top.map(x=>`<li><b>${x.place}</b>${esc(x.name)} · ${show(x.r)}</li>`).join('')}</ol></div>`:'');
 }
 function discordText(){
   const c=RS.cur?slotOf(RS.cur):null,w=waiting(),L=[`**${curEv()?.name||'Fashion contest'}**${dWhen()}`];
   if(c)L.push(`**${RS.phase==='calling'?'Calling':'Now presenting'}:** ${c.p.ign} (${c.c?.name||''})`);
+  else if(voteOpen())L.push(`**Judges are voting:** ${slotOf(RS.voting.k).p.ign} (${slotOf(RS.voting.k).c?.name||''})`);
   if(w.length)L.push(`**Next up:** ${w.slice(0,3).map(k=>slotOf(k).p.ign+' ('+(slotOf(k).c?.name||'')+')').join(', ')}`);
   const pz=prizeLines();if(pz.length)L.push('','**Prizes**',...pz);
   if(!RS.hide){evCats().forEach(cat=>{const r=ranked(cat.id).slice(0,5);if(r.length)L.push('',`**${cat.name}**`,...r.map(x=>`${x.place}. ${x.name} - ${show(x.r)}`))})}
@@ -1230,13 +1251,14 @@ function renderJudge(){
   if(!j){$('jBody').innerHTML=`<p class="muted">${js.length?'Pick your in-game name above to start scoring.':'No judges in this event yet.'}</p>`;return}
   const lkK=k=>isLocked(slotOf(k).cid);
   const pad=k=>crits(k).map(cr=>{const v=scores[scKey(k,j.id,cr)],n=Math.min(RS.max,20),st=RS.max/n;return `${crits(k).length>1?`<span class="lbl" style="margin-top:6px">${CRN[cr]}</span>`:''}<div class="pad" role="group" aria-label="${CRN[cr]} score">${Array.from({length:n},(_,i)=>{const s=Math.round((i+1)*st*10)/10;return `<button type="button" data-score="${s}" data-k="${esc(k)}" data-cr="${cr}" aria-pressed="${v===s}"${lkK(k)?' disabled':''}>${s}</button>`}).join('')}</div>`}).join('');
-  const mine=k=>!jCats(j).length||jCats(j).includes(slotOf(k).cid),c=RS.cur&&mine(RS.cur)?RS.cur:null,o=order().filter(mine),todo=o.filter(k=>RS.st[k]==='done'&&jScore(k,j.id)==null),dn=o.filter(k=>jScore(k,j.id)!=null);
+  const mine=k=>!jCats(j).length||jCats(j).includes(slotOf(k).cid),vk=voteOpen()&&mine(RS.voting.k)?RS.voting.k:null,c=RS.cur&&mine(RS.cur)?RS.cur:vk,o=order().filter(mine),todo=o.filter(k=>RS.st[k]==='done'&&jScore(k,j.id)==null&&k!==vk),dn=o.filter(k=>jScore(k,j.id)!=null);
   const card=(k,l,pin)=>{const s=slotOf(k),my=jScore(k,j.id);return `<div class="card${pin?' jnow':''}" style="margin-bottom:10px"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div style="display:grid;gap:2px">${l?`<span class="lbl">${l}</span>`:''}<span class="n">${esc(s.p.ign)}</span><span class="muted">${esc(s.c?.name)}${lkK(k)?' · locked':''}</span></div>${my!=null?`<span class="jmy" title="Your score">${show(my)}</span>`:''}</div>${pad(k)}</div>`};
-  $('jBody').innerHTML=(c?card(c,RS.phase==='calling'?'Being called up':'On the runway now',1):(RS.cur?`<p class="muted">${esc(slotOf(RS.cur).p?.ign||'')} is on stage in ${esc(slotOf(RS.cur).c?.name||'')}, which you don't judge.</p>`:'<p class="muted">Nobody is on stage right now.</p>'))+(todo.length?`<h3 style="margin:16px 0 8px">Still to score (${todo.length})</h3>`+todo.map(k=>card(k)).join(''):'')+(dn.length?`<h3 style="margin:16px 0 8px">Your scores</h3><ol class="q2">${dn.map(k=>`<li><span class="pos">${show(jScore(k,j.id))}</span><div><b>${esc(slotOf(k).p.ign)}</b><div class="t">${esc(slotOf(k).c?.name)}</div></div><div class="act">${lkK(k)?'<span class="t">locked</span>':`<button type="button" data-unscore="${esc(k)}" aria-label="Change your score for ${esc(slotOf(k).p.ign)}">Change</button>`}</div></li>`).join('')}</ol>`:'');
+  $('jBody').innerHTML=(c?card(c,c===vk?(jScore(vk,j.id)!=null?'Your vote is in · you can change it for <b data-votet>'+fmt(Math.max(0,voteLeft()))+'</b>':'Vote now · <b data-votet>'+fmt(Math.max(0,voteLeft()))+'</b> left'):RS.phase==='calling'?'Being called up':'On the runway now',1):(RS.cur?`<p class="muted">${esc(slotOf(RS.cur).p?.ign||'')} is on stage in ${esc(slotOf(RS.cur).c?.name||'')}, which you don't judge.</p>`:'<p class="muted">Nobody is on stage right now.</p>'))+(todo.length?`<h3 style="margin:16px 0 8px">Still to score (${todo.length})</h3>`+todo.map(k=>card(k)).join(''):'')+(dn.length?`<h3 style="margin:16px 0 8px">Your scores</h3><ol class="q2">${dn.map(k=>`<li><span class="pos">${show(jScore(k,j.id))}</span><div><b>${esc(slotOf(k).p.ign)}</b><div class="t">${esc(slotOf(k).c?.name)}</div></div><div class="act">${lkK(k)?'<span class="t">locked</span>':`<button type="button" data-unscore="${esc(k)}" aria-label="Change your score for ${esc(slotOf(k).p.ign)}">Change</button>`}</div></li>`).join('')}</ol>`:'');
   requestAnimationFrame(()=>{const p=document.querySelector('#jBody .jnow');document.body.style.setProperty('--jpad',p&&getComputedStyle(p).position==='fixed'?p.offsetHeight+'px':'0px')});
 }
 function autoStep(){
   if(!RS||RS.mode!=='auto'||!RS.running||RS.driver!==DEV)return;
+  if(!RS.cur&&RS.voting){if(!voteOpen())runAct(()=>{RS.voting=null},'',true);return}
   if(!RS.cur){const w=waiting();if(!w.length){runAct(()=>{RS.running=false},notHere().length?'Paused: the others are not checked in yet':'Everyone has presented',true);return}
     const nc=slotOf(w[0]).cid;if(RS.lastCid&&nc!==RS.lastCid){runAct(()=>{RS.running=false;RS.lastCid=null},catName(RS.lastCid)+' is finished. Press Play to start '+catName(nc),true);return}
     runAct(advance,'',true);return}
@@ -1244,10 +1266,16 @@ function autoStep(){
   if(RS.phase==='on'&&RS.timer.run&&elapsed()>=dur()){if(RS.beep&&!beeped){beeped=true;beep()}runAct(finishCur,'',true)}
 }
 function tick(){
-  tick.m=(tick.m|0)+1;if(tick.m%4===0){autoStep();if(document.body.dataset.v==='overlay'&&RS)renderOverlay();const wt=$('walkT');if(wt&&RS?.callAt)wt.textContent='Timer starts in '+fmt(Math.max(0,RS.walk*1000-(Date.now()-RS.callAt)))}if(document.body.dataset.v==='run'&&(tick.n=(tick.n|0)+1)%40===0)$('phaseBar').innerHTML=phaseBar();const t=$('clockT');if(!t||!RS?.timer.run)return;const rem=dur()-elapsed(),svg=t.closest('svg'),C=2*Math.PI*52;t.textContent=fmt(rem);svg.querySelector('.fg').setAttribute('stroke-dashoffset',C*(1-Math.max(0,Math.min(1,rem/dur()))));svg.classList.toggle('over',rem<0);if(rem<=0&&!beeped){beeped=true;if(RS.beep)beep()}}
+  tick.m=(tick.m|0)+1;if(tick.m%4===0){autoStep();voteTick();if(document.body.dataset.v==='overlay'&&RS)renderOverlay();const wt=$('walkT');if(wt&&RS?.callAt&&RS.running)wt.textContent='Timer starts in '+fmt(walkRem())}if(document.body.dataset.v==='run'&&(tick.n=(tick.n|0)+1)%40===0)$('phaseBar').innerHTML=phaseBar();const t=$('clockT');if(!t||!RS?.timer.run)return;const rem=dur()-elapsed(),svg=t.closest('svg'),C=2*Math.PI*52;t.textContent=fmt(rem);svg.querySelector('.fg').setAttribute('stroke-dashoffset',C*(1-Math.max(0,Math.min(1,rem/dur()))));svg.classList.toggle('over',rem<0);if(rem<=0&&!beeped){beeped=true;if(RS.beep)beep()}}
+let voteWas=false;
+function voteTick(){if(!RS)return;const o=voteOpen();
+  if(RS.voting&&!o&&!RS.cur&&RS.mode!=='auto'&&RS.voting.by===DEV){const[n,m]=voteIn();runAct(closeVote,n>=m?'All judges voted':'Voting time is up',true);voteWas=false;return}
+  if(o!==voteWas){voteWas=o;render();return}if(!o)return;
+  const rem=Math.max(0,voteLeft()),t=fmt(rem),c=$('voteC');if(c){c.textContent=t;const C=2*Math.PI*52;c.closest('svg').querySelector('.fg').setAttribute('stroke-dashoffset',C*(1-Math.min(1,rem/(RS.voting.ms||1))))}
+  document.querySelectorAll('[data-votet]').forEach(x=>x.textContent=t)}
 function beep(){try{if(!actx)return;[0,.25,.5].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.2,actx.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d+.2);o.connect(g).connect(actx.destination);o.start(actx.currentTime+d);o.stop(actx.currentTime+d+.22)})}catch(e){}}
 const dWhen=()=>{const e=curEv();if(!e?.startAt)return '';const t=x=>Math.floor(x/1000);return ` <t:${t(e.startAt)}:F>${e.endAt?' to <t:'+t(e.endAt)+':t>':''}`};
-function briefing(){const Z=RS.zones,w=waiting(),e0=curEv(),L=[`**${e0?.name||''}**${dWhen()}`,...(e0?.startAt?['',...phaseTimes(e0).map(p=>`<t:${Math.floor(p.a/1000)}:t> **${p.name}**${p.note?': '+p.note:''}`)]:[]),...(RS.where?['',`**Where:** ${RS.where}`]:[]),'',`**Entrants:** when your name is called, come up and present. You get ${RS.callLimit} calls, then you lose that turn.`];
+function briefing(){const Z=RS.zones,w=waiting(),e0=curEv(),L=[`**${e0?.name||''}**${dWhen()}`,...(e0?.startAt?['',...phaseTimes(e0).map(p=>`<t:${Math.floor(p.a/1000)}:t> **${p.name}**${p.note?': '+p.note:''}`)]:[]),...(RS.where?['',`**Where:** ${RS.where}`]:[]),'',`**Entrants:** when your name is called, come up and present. You get ${RS.callLimit} calls, then you lose that turn.${(+RS.vote||0)>0?` After each look the judges get ${RS.vote} seconds to vote.`:''}`];
   if(prizeLines().length)L.push('','**Prizes**',...prizeLines(),'');
   if(judges().length)L.push(`**Judges:** ${judges().map(j=>j.ign).join(', ')}`);
   if(RS.crew?.length){L.push('','**Crew**');RS.crew.forEach(m=>L.push(`- ${m.ign}: ${m.role||'Crew'}${m.where?' at '+m.where:''}${m.when?' ('+m.when+')':''}${m.why?'. '+m.why:''}`))}
@@ -1293,7 +1321,7 @@ $('addev').addEventListener('submit',e=>{e.preventDefault();const n=$('newev').v
   events.push(ev);selEv=ev.id;RS=null;$('newev').value='';$('newFrom').value='';save('events',ev);
   if(src){const t=Date.now(),sr=runs.find(x=>x.id===src.id),js=people.filter(p=>p.ev===src.id&&p.role==='j');
     js.forEach((j,i)=>{const nj={id:uid(),ev:ev.id,role:'j',ign:j.ign,cats:[...(j.cats||[])],created:t+i};people.push(nj);save('people',nj)});
-    let crewN=0;if(sr){const nr=runBlank(ev.id);['min','callLimit','max','beep','hide','mode','walk','where','zones','chatCopy','catOrder','tie'].forEach(k=>{if(sr[k]!=null)nr[k]=cp(sr[k])});nr.crew=(sr.crew||[]).map(c=>{const x={...c,id:uid()};delete x.code;return x});crewN=nr.crew.length;runs.push(nr);put('runs/'+ev.id,cp(nr))}
+    let crewN=0;if(sr){const nr=runBlank(ev.id);['min','callLimit','max','beep','hide','mode','walk','vote','where','zones','chatCopy','catOrder','tie'].forEach(k=>{if(sr[k]!=null)nr[k]=cp(sr[k])});nr.crew=(sr.crew||[]).map(c=>{const x={...c,id:uid()};delete x.code;return x});crewN=nr.crew.length;runs.push(nr);put('runs/'+ev.id,cp(nr))}
     toast(`Copied from ${src.name}: ${ev.cats.length} categor${ev.cats.length===1?'y':'ies'}, ${js.length} judge${js.length===1?'':'s'}, ${crewN} crew, phases, timings and prizes`)}
   document.activeElement?.blur();render()});
 $('guide').addEventListener('click',ev=>{const e=curEv();if(!e)return;if(ev.target.closest('#guideX')){e.guideOff=true;save('events',e);render();toast('Setup guide hidden. Bring it back from the pencil menu.');return}
@@ -1310,7 +1338,7 @@ $('evren').addEventListener('click',()=>{const ev=curEv();ask('Rename event','',
 $('evdel').addEventListener('click',()=>{const ev=curEv();const ps=people.filter(p=>p.ev===ev.id);ask('Delete '+ev.name+'?',`Its ${ps.length} participants and judges go too. You can undo for a few seconds.`,'',()=>{events=events.filter(x=>x!==ev);people=people.filter(p=>p.ev!==ev.id);drop('events/'+ev.id);ps.forEach(p=>drop('people/'+p.id));render();toast('Deleted '+ev.name,()=>{events.push(ev);people.push(...ps);selEv=ev.id;save('events',ev);ps.forEach(p=>save('people',p));render()})},false)});
 ['przNone','prz1','prz2','prz3','przScope'].forEach(i=>$(i).addEventListener('change',savePrizes));
 // ---- phases: event.phases=[{id,name,min,note}]; times run back to back from the start time
-const PH0=()=>[{id:uid(),name:'Arrival',min:30,note:'Everyone enters the dojo and takes their place'},{id:uid(),name:'Contest',min:120,note:'Calls, presentations and scoring'},{id:uid(),name:'Closing',min:30,note:'Thanks, results, prizes, bonus content: anything the organizers like'}];
+const PH0=()=>[{id:uid(),name:'Arrival',min:30,note:'Everyone enters the dojo and takes their place'},{id:uid(),name:'Contest',min:120,note:'Calls, presentations and scoring'},{id:uid(),name:'Closing',min:30,note:'Thanks, results, prizes, bonus content: anything the hosts like'}];
 const phasesOf=e=>e?.phases||PH0.cache||(PH0.cache=PH0());
 function phaseTimes(e){let t=e?.startAt||null;return phasesOf(e).map(p=>{const a=t,b=t!=null?t+p.min*6e4:null;t=b;return{...p,a,b}})}
 const tmS=x=>x==null?'':new Date(x).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
@@ -1382,9 +1410,9 @@ $('crewF').addEventListener('submit',e=>{e.preventDefault();const kd=$('cKind').
   if((RS.crew||[]).some(m=>ignKey(m.ign)===ignKey(v.ign))){toast(v.ign+' is already in the crew');return}
   runAct(()=>{RS.crew=[...(RS.crew||[]),v]},'Added '+v.ign+' as '+v.role);const k=$('cKind').value;$('crewF').reset();$('cKind').value=k;$('cRole').hidden=k!=='c';$('cName').focus()});
 $('roleMe').addEventListener('change',e=>setRoleTo(e.target.value));
-$('roleBody').addEventListener('change',ev=>{const t=ev.target,e=curEv();if(!e)return;if(t.id==='permLock'){if(t.checked&&!e.orgCode){t.checked=false;toast('Make access codes first, so you can get back in as the organizer');return}e.lock=t.checked;save('events',e);render();toast(e.lock?'Pages are now limited by role':'Everyone can open every page');return}
+$('roleBody').addEventListener('change',ev=>{const t=ev.target,e=curEv();if(!e)return;if(t.id==='permLock'){if(t.checked&&!e.orgCode){t.checked=false;toast('Make access codes first, so you can get back in as the host');return}e.lock=t.checked;save('events',e);render();toast(e.lock?'Pages are now limited by role':'Everyone can open every page');return}
   if(t.dataset.perm){const[k,v]=t.dataset.perm.split('|');e.perms={...PERM0,...(e.perms||{})};e.perms[k]={...PERM0[k],...(e.perms[k]||{}),[v]:t.value};save('events',e);render()}});
-$('codeF').addEventListener('submit',e=>{e.preventDefault();const v=normCode($('codeIn').value);if(!v)return;const hit=findCode(v);if(!hit){toast("That code doesn't match anyone. Check it, or ask the organizer.");return}selEv=hit.ev;RS=null;try{localStorage.setItem('fcw-ev',selEv)}catch(err){}$('codeIn').value='';setRoleTo(hit.m);toast('Welcome, '+hit.ign);if(hit.m.startsWith('j-')){try{history.replaceState(null,'','#judge')}catch(err){}route('judge')}});
+$('codeF').addEventListener('submit',e=>{e.preventDefault();const v=normCode($('codeIn').value);if(!v)return;const hit=findCode(v);if(!hit){toast("That code doesn't match anyone. Check it, or ask the host.");return}selEv=hit.ev;RS=null;try{localStorage.setItem('fcw-ev',selEv)}catch(err){}$('codeIn').value='';setRoleTo(hit.m);toast('Welcome, '+hit.ign);if(hit.m.startsWith('j-')){try{history.replaceState(null,'','#judge')}catch(err){}route('judge')}});
 $('jMe').addEventListener('change',e=>{const v=e.target.value;if(roleKind()==='org'){me=v;try{localStorage.setItem('fcw-judge',me)}catch(err){}renderJudge();return}setRoleTo(v?'j-'+v:'')});
 document.addEventListener('click',e=>{if(e.target.closest('[data-roleout]')){setRoleTo('');try{history.replaceState(null,'','#role')}catch(err){}route('role')}});
 $('sFinal').addEventListener('change',e=>runAct(()=>{RS.final=e.target.checked},e.target.checked?'The audience screen now shows the final results':'The audience screen is back to the live stage'));
@@ -1394,6 +1422,7 @@ $('sMin').addEventListener('change',e=>runAct(()=>{const v=parseFloat(e.target.v
 $('sCalls').addEventListener('change',e=>runAct(()=>{const v=parseInt(e.target.value);if(v>0)RS.callLimit=Math.min(5,v)}));
 $('sMax').addEventListener('change',e=>runAct(()=>{const v=parseInt(e.target.value);if(v>=3)RS.max=Math.min(100,v)}));
 $('sWalk').addEventListener('change',e=>runAct(()=>{const v=parseInt(e.target.value);if(v>=5)RS.walk=Math.min(300,v)}));
+$('sVote').addEventListener('change',e=>runAct(()=>{const v=parseInt(e.target.value);if(v>=0)RS.vote=Math.min(300,v)}));
 $('sChat').addEventListener('change',e=>runAct(()=>{RS.chatCopy=e.target.checked}));
 $('sHide').addEventListener('change',e=>runAct(()=>{RS.hide=e.target.checked}));
 $('sBeep').addEventListener('change',e=>runAct(()=>{RS.beep=e.target.checked}));
@@ -1433,13 +1462,17 @@ document.addEventListener('click',e=>{
   if(d.back)return runAct(()=>{delete RS.st[d.back];delete RS.calls[d.back];RS.order=order().filter(x=>x!==d.back).concat(d.back)},'Back in the running order');
   switch(b.id){
     case 'bCall':return runAct(()=>{advance();chatCopy()});
-    case 'bPlay':return runAct(()=>{if(RS.running){RS.running=false;const t=RS.timer;if(t.run){t.acc+=Date.now()-t.start;t.run=false;t.start=null}}else{RS.running=true;RS.driver=DEV;RS.lastCid=null;if(!RS.cur){advance();chatCopy()}else if(RS.phase==='on'&&!RS.timer.run){RS.timer.start=Date.now();RS.timer.run=true}else if(RS.phase==='calling')RS.callAt=Date.now()}});
-    case 'bNext':return runAct(()=>{if(!RS.cur){advance();chatCopy()}else if(RS.phase==='calling')onStage();else{finishCur();advance();chatCopy()}});
+    case 'bPlay':return runAct(()=>{if(RS.running){RS.running=false;const t=RS.timer;if(t.run){t.acc+=Date.now()-t.start;t.run=false;t.start=null}if(voteOpen())RS.voting.left=voteLeft();if(RS.cur&&RS.phase==='calling')RS.walkLeft=walkRem()}else{RS.running=true;RS.driver=DEV;const vo=voteOpen();if(!vo)RS.lastCid=null;if(vo){const v=RS.voting;if(v.left!=null){v.at=Date.now()-(v.ms-v.left);delete v.left}}else if(!RS.cur){advance();chatCopy()}else if(RS.phase==='on'&&!RS.timer.run){RS.timer.start=Date.now();RS.timer.run=true}else if(RS.phase==='calling'){RS.callAt=RS.walkLeft!=null?Date.now()-(RS.walk*1000-RS.walkLeft):Date.now();RS.walkLeft=null}}});
+    case 'wReset':return runAct(()=>{RS.callAt=Date.now();if(RS.walkLeft!=null)RS.walkLeft=RS.walk*1000});
+    case 'vReset':return runAct(()=>{const v=RS.voting;if(!v)return;v.at=Date.now();v.ms=(+RS.vote||30)*1000;if(v.left!=null)v.left=v.ms});
+    case 'bNext':return runAct(()=>{if(!RS.cur){if(voteOpen()){RS.voting.next=true;closeVote()}else{advance();chatCopy()}}else if(RS.phase==='calling')onStage();else{finishCur();advance();chatCopy()}});
     case 'bHere':return runAct(onStage);
-    case 'bAgain':return runAct(()=>{RS.calls[RS.cur]++;RS.callAt=Date.now()},'Call '+((RS.calls[RS.cur]|0)+1)+' of '+RS.callLimit);
+    case 'bAgain':return runAct(()=>{RS.calls[RS.cur]++;RS.callAt=Date.now();if(RS.walkLeft!=null)RS.walkLeft=RS.walk*1000},'Call '+((RS.calls[RS.cur]|0)+1)+' of '+RS.callLimit);
     case 'bLater':return runAct(()=>{const k=RS.cur;RS.cur=null;RS.order=order().filter(x=>x!==k).concat(k);advance()},'Moved to the back; calls used so far still count');
     case 'bNo':return runAct(()=>{RS.st[RS.cur]='out';RS.cur=null;advance()},'Marked no-show');
-    case 'bDone':return runAct(()=>{finishCur();advance();chatCopy()});
+    case 'bDone':return runAct(()=>{finishCur();if(RS.voting)RS.voting.next=true;else{advance();chatCopy()}});
+    case 'vEnd':return runAct(()=>{if(RS.mode==='auto')RS.voting=null;else closeVote()});
+    case 'vAdd':return runAct(()=>{const v=RS.voting;if(!v)return;v.add=(v.add|0)+1;if(v.left!=null){v.left+=15000;v.ms+=15000}else v.ms=Math.max(0,Date.now()-v.at)+Math.max(0,voteLeft())+15000});
     case 'bDoneOnly':return runAct(finishCur);
     case 'tRun':return runAct(()=>{const t=RS.timer;if(t.run){t.acc+=Date.now()-t.start;t.run=false;t.start=null}else{t.start=Date.now();t.run=true}});
     case 'tAdd':return runAct(()=>{RS.timer.acc-=30000;beeped=false});
@@ -1731,7 +1764,7 @@ button.tg[aria-pressed=true]::before{content:'';width:14px;height:14px;flex:none
 #resetRound:hover{background:color-mix(in srgb,var(--bad) 12%,transparent);border-color:var(--bad)}
 </style>
 <style>
-/* S9 AUDIENCE SCREEN AS A PRESENTATION: menu stays, no organizer bits; huge name, timer, Up next, top 3. Delete to undo. */
+/* S9 AUDIENCE SCREEN AS A PRESENTATION: menu stays, no host bits; huge name, timer, Up next, top 3. Delete to undo. */
 body[data-v=board] .wrap{max-width:1500px;margin:0 auto}
 body[data-v=board] #phaseBar,body[data-v=board] .rdy,body[data-v=board] #stageIn [data-host],body[data-v=board] #stageIn code,body[data-v=board] #stageIn [data-copy],body[data-v=board] .stage .stats{display:none!important}
 body[data-v=board] #stageIn>.row.between:not([data-host]){justify-content:center;text-align:center;margin:8px 0 18px!important}

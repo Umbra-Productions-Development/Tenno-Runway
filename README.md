@@ -15,4 +15,5 @@ How people get in:
   The server decides the role from the stored code, hides everyone else's codes from non-organizers, and a removed person's code stops working at once.
 - Limits: 20 wrong codes or 10 wrong passwords per 10 minutes per connection, 3 new organizations a day per connection,
   200 organizations in all. An organization is deleted 30 days after its last change, or right away when an organizer deletes it.
+- Stream setup (organizers) shows a read-only overlay link for an OBS Browser Source (`?view=...#overlay-clear`). It can't change anything, and New link cancels the old one.
 - Page access per role is applied by the app, not by the database.
