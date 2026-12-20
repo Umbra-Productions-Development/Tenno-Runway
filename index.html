@@ -111,6 +111,9 @@ window.TR_PTP=[
 ['([^()]+) \\(([^()]+)\\)','$1 ($2)']
 ];
 window.TR_PTP.push(['(\\d+) not marked yet\\.','$1 ainda sem marca.'],['(\\d+) not marked yet','$1 ainda sem marca']);
+// Paste a list dialog (Dec 20)
+Object.assign(window.TR_PT,{"One person per line, or several on a line split by commas. Names can have spaces. Categories go after a colon.":"Uma pessoa por linha, ou várias na mesma linha separadas por vírgulas. Nomes podem ter espaços. As categorias vão depois de dois-pontos.","No categories given? They enter":"Sem categorias? Participam de","This event has no categories yet.":"Este evento ainda não tem categorias.","Preview":"Prévia","Name":"Nome","Status":"Situação","New":"Novo","Already in":"Já está no evento","Listed twice":"Repetido na lista","Is a category":"É uma categoria","Name too long":"Nome longo demais","Add all":"Adicionar todos","To give someone a category, put it after a colon":"Para dar uma categoria a alguém, coloque-a depois de dois-pontos","Crossed-out categories are left out: they aren't in this event, or that person judges them.":"Categorias riscadas ficam de fora: não estão neste evento, ou a pessoa é jurada delas.","Not a category in this event, left out":"Não é uma categoria deste evento, fica de fora","They judge it, so they don't enter it":"É jurado dela, então não participa"});
+window.TR_PTP.push(['Add all \\((\\d+)\\)','Adicionar todos ($1)'],['(\\d+) to add','$1 para adicionar'],['(\\d+) skipped','$1 ignorados'],['Also (.+)','Também $1']);
 
 {// ---- I18N: Portuguese (pt-BR) on top of the English app. Exact UI strings from TR_PT, numbers and names through TR_PTP patterns.
 // The app code stays English; this swaps what is shown (text, placeholder, title, aria-label). Names, categories and items people typed are never in the list, so they stay as typed.
@@ -497,17 +500,11 @@ ul.ll li.sub{display:block;font-weight:400}
               <input id="pign" placeholder="In-game name" autocomplete="off" aria-label="Participant in-game name">
               <input type="hidden" id="psrc" value="Twitch"><div class="seg3 srcsw" id="psrcSw" role="group" aria-label="Signed up via"><button type="button" data-src="Twitch" aria-pressed="true" title="Signed up on Twitch" aria-label="Twitch"></button><button type="button" data-src="Discord" aria-pressed="false" title="Signed up on Discord" aria-label="Discord"></button><button type="button" data-src="In the dojo" aria-pressed="false" title="Signed up in the dojo" aria-label="In the dojo"></button></div>
               <button class="pri">Add</button>
-              <button type="button" id="pasteBtn" aria-expanded="false" aria-controls="pasteBox">Paste a list</button>
+              <button type="button" id="pasteBtn" aria-haspopup="dialog" aria-controls="pldlg">Paste a list</button>
             </div>
             <div class="chips" id="pcats" style="margin-top:8px" aria-label="Categories they enter"></div>
             <label class="ck"><input type="checkbox" id="pconf">Already confirmed they'll be there</label>
           </form>
-          <div id="pasteBox" hidden>
-            <label for="pasteIn">Paste sign-ups from Discord or Twitch, one name per line. Categories after a comma are optional: <code>NyxQueen, Halloween</code></label>
-            <textarea id="pasteIn" rows="6" placeholder="NyxQueen&#10;TennoTailor, Halloween&#10;Saryn_Silk, Halloween, Angelic"></textarea>
-            <p class="muted" id="pastePrev">Names without categories get the ones ticked above. The sign-up source and "Already confirmed" apply to everyone in the list.</p>
-            <div class="row"><button type="button" class="pri" id="pasteGo" disabled>Add</button><button type="button" id="pasteX">Cancel</button></div>
-          </div>
           <div class="ptools" id="ptools"><input id="pq" type="search" placeholder="Search names" autocomplete="off" aria-label="Search participants"><div class="pfil" id="pfil" role="group" aria-label="Show"></div></div>
           <p class="muted" id="pnote"></p>
           <div class="scroll"><table class="stack" id="ptable"><thead><tr><th>In-game name</th><th>Categories</th><th>Confirmed</th><th>Here</th><th></th></tr></thead><tbody id="plist"></tbody></table>
@@ -793,6 +790,19 @@ public class CPHInline
 </div>
 
 <div id="pdlg" role="dialog" aria-modal="true" aria-labelledby="pdT" hidden><div class="pdin" id="pdIn"></div></div>
+<div id="pldlg" role="dialog" aria-modal="true" aria-labelledby="plT" hidden><div class="pdin plin">
+  <div class="row between"><h3 id="plT">Paste a list</h3><button type="button" id="plX" class="ic only" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <p class="muted" id="plHelp">One person per line, or several on a line split by commas. Names can have spaces. Categories go after a colon.</p>
+  <textarea id="pasteIn" rows="5" aria-labelledby="plT" aria-describedby="plHelp" spellcheck="false" placeholder="Nyx Queen&#10;TennoTailor, Mirage Muse&#10;Saryn Silk: Halloween, Angelic"></textarea>
+  <div class="pldef">
+    <div class="row pldr"><span class="lbl">Signed up via</span><div class="seg3 srcsw" id="plSrc" role="group" aria-label="Signed up via"><button type="button" data-src="Twitch" aria-pressed="true" title="Signed up on Twitch" aria-label="Twitch"></button><button type="button" data-src="Discord" aria-pressed="false" title="Signed up on Discord" aria-label="Discord"></button><button type="button" data-src="In the dojo" aria-pressed="false" title="Signed up in the dojo" aria-label="In the dojo"></button></div></div>
+    <label class="ck"><input type="checkbox" id="plConf">Already confirmed they'll be there</label>
+    <span class="lbl" id="plCatsL">No categories given? They enter</span>
+    <div class="chips" id="plCats" role="group" aria-labelledby="plCatsL"></div>
+  </div>
+  <div id="plPrev" aria-live="polite"></div>
+  <div class="row plfoot"><button type="button" id="pasteX">Cancel</button><button type="button" class="pri" id="pasteGo" disabled>Add all</button></div>
+</div></div>
 </main>
 </div>
 
@@ -1685,22 +1695,53 @@ function addPerson(role,ign,extra){const ev=curEv();if(!ev||!ign)return false;
   if(other.length)toast(`${ign} is now ${rolesText(ign)}. One person, one code${role==='j'||other.some(r=>r.k==='j')?'; they don\'t judge the categories they enter':''}.`);return true}
 $('pcats').addEventListener('click',e=>{const b=e.target.closest('button[data-nc]');if(!b)return;const id=b.dataset.nc;newCats.has(id)?newCats.delete(id):newCats.add(id);renderEvent()});
 $('addp').addEventListener('submit',e=>{e.preventDefault();if(addPerson('p',$('pign').value.trim(),{src:$('psrc').value,cats:[...newCats],conf:$('pconf').checked})){$('pign').value='';$('pign').focus()}});
-function parsePaste(){const ec=evCats(),have=new Set(people.filter(p=>p.ev===selEv).map(p=>ignKey(p.ign))),seen=new Set(),add=[],dup=[],bad=new Set();
-  const findC=t=>{const q=ignKey(t);if(!q)return null;let m=ec.filter(c=>ignKey(c.name)===q);if(!m.length)m=ec.filter(c=>ignKey(c.name).startsWith(q)||ignKey(c.name.split(' · ')[0])===q);if(m.length>1){const f=/free/.test(q)?'free':/paid/.test(q)?'paid':'';if(f)m=m.filter(c=>c.tier===f)}return m.length===1?m[0].id:null};
-  $('pasteIn').value.split(/\r?\n/).forEach(line=>{const t=line.replace(/^\s*(?:[-*•>]+|\d+[.)])\s*/,'').trim();if(!t)return;const parts=t.split(/\s*(?:[,;\t|]|\s[-–]\s)\s*/).filter(Boolean);if(!parts.length)return;
-    const w=parts.shift().replace(/^@/,'').split(/\s+/);const ign=w.shift();if(w.length)parts.unshift(w.join(' '));if(!ign)return;
-    const lc=[];parts.forEach(x=>{const id=findC(x);if(id){if(!lc.includes(id))lc.push(id)}else bad.add(x)});
-    if(have.has(ignKey(ign))||seen.has(ignKey(ign))){dup.push(ign);return}seen.add(ignKey(ign));add.push({ign,cats:lc.length?lc:[...newCats]})});
-  return{add,dup,bad:[...bad]}}
-function pastePreview(){const r=parsePaste(),n=r.add.length;$('pasteGo').disabled=!n||!curEv();$('pasteGo').textContent=n?`Add ${n} participant${n>1?'s':''}`:'Add';
-  $('pastePrev').textContent=!$('pasteIn').value.trim()?'Names without categories get the ones ticked above. The sign-up source and "Already confirmed" apply to everyone in the list.':[n?`${n} new: ${r.add.slice(0,6).map(x=>x.ign).join(', ')}${n>6?' and '+(n-6)+' more':''}.`:'No new names yet.',r.dup.length?`${r.dup.length} already in this event, skipped (${r.dup.slice(0,4).join(', ')}${r.dup.length>4?'…':''}).`:'',r.bad.length?`Didn't recognise these categories: ${r.bad.slice(0,4).join(', ')}.`:''].filter(Boolean).join(' ')}
-const pasteOpen=on=>{$('pasteBox').hidden=!on;$('pasteBtn').setAttribute('aria-expanded',on);if(on){pastePreview();$('pasteIn').focus()}};
-$('pasteBtn').addEventListener('click',()=>pasteOpen($('pasteBox').hidden));
-$('pasteX').addEventListener('click',()=>{$('pasteIn').value='';pasteOpen(false)});
-$('pasteIn').addEventListener('input',pastePreview);
-$('pasteGo').addEventListener('click',()=>{const ev=curEv();if(!ev)return;const r=parsePaste();if(!r.add.length)return;const t=Date.now(),src=$('psrc').value,conf=$('pconf').checked;
-  const made=r.add.map((x,i)=>({id:uid(),ev:ev.id,role:'p',ign:x.ign,src,cats:x.cats,conf,created:t+i}));people.push(...made);made.forEach(p=>save('people',p));$('pasteIn').value='';pasteOpen(false);render();
-  toast(`Added ${made.length} participant${made.length>1?'s':''}`,()=>{const ids=new Set(made.map(p=>p.id));people=people.filter(p=>!ids.has(p.id));made.forEach(p=>drop('people/'+p.id));render()})});
+// ---- Paste a list (People): a dialog with its own defaults and a preview; nothing is saved until Add all.
+// Format: one person per line, or several on a line split by commas/semicolons. Names may have spaces.
+// Categories go after a colon (a tab, "|" or " - " work too): "Saryn Silk: Halloween, Angelic".
+let plCats=new Set(),plSrc='Twitch',plBack=null;
+const PL_SEP=/\t|:|\||\s[-–—]\s/,PL_BUL=/^\s*(?:[-*•>]+|\d+[.)])\s*/,PL_MAX=40;
+const plClean=t=>t.replace(/^@/,'').replace(/\s+/g,' ').trim();
+function plFindC(ec,t){const q=ignKey(t);if(!q)return null;let m=ec.filter(c=>ignKey(c.name)===q);if(!m.length)m=ec.filter(c=>ignKey(c.name).startsWith(q)||ignKey(c.name.split(' · ')[0])===q);if(m.length>1){const f=/free/.test(q)?'free':/paid/.test(q)?'paid':'';if(f)m=m.filter(c=>c.tier===f)}return m.length===1?m[0].id:null}
+function parsePaste(){const ec=evCats(),def=[...plCats].filter(id=>ec.some(c=>c.id===id)),seen=new Set(),rows=[];
+  const isCat=t=>ec.some(c=>ignKey(c.name)===ignKey(t)||ignKey(c.name.split(' · ')[0])===ignKey(t));
+  $('pasteIn').value.split(/\r?\n/).forEach(raw=>{const line=raw.replace(PL_BUL,'').trim();if(!line)return;const m=line.match(PL_SEP);
+    const ents=m?[{n:line.slice(0,m.index),c:line.slice(m.index+m[0].length).split(/[,;]/)}]:line.split(/[,;]/).map(n=>({n,c:null}));
+    ents.forEach(x=>{let ign=plClean(x.n);if(!ign)return;const key=ignKey(ign),rs=recsOf(ign);if(rs.length)ign=rs[0].rec.ign;
+      const want=[],bad=[];(x.c||[]).map(t=>t.trim()).filter(Boolean).forEach(t=>{const id=plFindC(ec,t);if(id){if(!want.includes(id))want.push(id)}else bad.push(t)});
+      let cs=want.length?want:[...def],out=[];const jr=rs.find(r=>r.k==='j');if(jr){const jc=jCats(jr.rec);out=cs.filter(id=>jc.includes(id));cs=cs.filter(id=>!jc.includes(id))}
+      const st=seen.has(key)?'twice':rs.some(r=>r.k==='p')?'have':!x.c&&isCat(ign)?'cat':ign.length>PL_MAX?'long':'new';
+      seen.add(key);rows.push({ign,st,cats:cs,bad,out,also:st==='new'&&rs.length?rolesText(ign):''})})});
+  return rows}
+const PL_ST={new:'New',have:'Already in',twice:'Listed twice',cat:'Is a category',long:'Name too long'};
+function plRender(){const rows=parsePaste(),add=rows.filter(r=>r.st==='new'),n=add.length,sk=rows.length-n,ev=curEv();
+  $('pasteGo').disabled=!n||!ev;$('pasteGo').textContent=n?`Add all (${n})`:'Add all';
+  const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${k==='new'?'<path d="M12 5v14M5 12h14"/>':'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'}</svg>`;
+  if(!rows.length){$('plPrev').innerHTML='';return}
+  $('plPrev').innerHTML=`<div class="row between plsum"><span class="lbl">Preview</span><span class="muted">${n} to add${sk?` · ${sk} skipped`:''}</span></div>
+  <div class="scroll"><table class="stack pltab"><thead><tr><th>Name</th><th>Categories</th><th>Status</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.st==='new'?'':'skip'}">
+    <td><span class="pln">${ri('p')}${esc(r.ign)}</span>${r.also?`<small class="muted">Also ${esc(r.also)}</small>`:''}</td>
+    <td><span class="plc">${r.st!=='new'?'':r.cats.length?r.cats.map(id=>`<span class="cc on">${esc(catName(id))}</span>`).join(''):'<span class="muted">None</span>'}${r.bad.map(t=>`<span class="cc bad" title="Not a category in this event, left out">${esc(t)}?</span>`).join('')}${r.out.map(id=>`<span class="cc bad" title="They judge it, so they don't enter it">${esc(catName(id))}</span>`).join('')}</span></td>
+    <td><span class="plst ${r.st}">${ic(r.st)}${PL_ST[r.st]}</span></td></tr>`).join('')}</tbody></table></div>
+  ${rows.some(r=>r.st==='cat')?'<p class="muted">To give someone a category, put it after a colon: <code>Nyx Queen: Halloween</code></p>':''}
+  ${rows.some(r=>r.bad.length||r.out.length)?'<p class="muted">Crossed-out categories are left out: they aren\'t in this event, or that person judges them.</p>':''}`}
+function plCatsRender(){const ec=evCats();plCats=new Set([...plCats].filter(id=>ec.some(c=>c.id===id)));
+  $('plCats').innerHTML=ec.length?ec.map(c=>`<button type="button" class="cc" data-plc="${esc(c.id)}" aria-pressed="${plCats.has(c.id)}">${esc(c.name)}</button>`).join(''):'<span class="muted">This event has no categories yet.</span>'}
+function plSrcSet(v){plSrc=v;$('plSrc').querySelectorAll('[data-src]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.src===v)))}
+function plOpen(){if(!curEv())return;plBack=document.activeElement;plCats=new Set(newCats);plSrcSet($('psrc').value||'Twitch');$('plConf').checked=$('pconf').checked;
+  $('plSrc').querySelectorAll('[data-src]').forEach(b=>{if(!b.querySelector('svg'))b.innerHTML=SRCI[b.dataset.src]||''});
+  plCatsRender();plRender();$('pldlg').hidden=false;$('pasteIn').focus()}
+function plClose(clear){if(clear)$('pasteIn').value='';$('pldlg').hidden=true;(plBack&&plBack!==document.body&&document.contains(plBack)?plBack:$('pasteBtn')).focus();plBack=null}
+$('pasteBtn').addEventListener('click',plOpen);
+$('pasteIn').addEventListener('input',plRender);
+$('pldlg').addEventListener('click',e=>{if(e.target.id==='pldlg')return plClose(false);const b=e.target.closest('button');if(!b)return;
+  if(b.id==='plX')return plClose(false);if(b.id==='pasteX')return plClose(true);
+  if(b.dataset.src){plSrcSet(b.dataset.src);return}
+  if(b.dataset.plc){const id=b.dataset.plc;plCats.has(id)?plCats.delete(id):plCats.add(id);b.setAttribute('aria-pressed',plCats.has(id));plRender();return}
+  if(b.id==='pasteGo'){const ev=curEv();if(!ev)return;const add=parsePaste().filter(r=>r.st==='new');if(!add.length)return;const t=Date.now(),conf=$('plConf').checked;
+    const made=add.map((x,i)=>({id:uid(),ev:ev.id,role:'p',ign:x.ign,src:plSrc,cats:x.cats,conf,created:t+i}));people.push(...made);made.forEach(p=>save('people',p));plClose(true);render();
+    toast(`Added ${made.length} participant${made.length>1?'s':''}`,()=>{const ids=new Set(made.map(p=>p.id));people=people.filter(p=>!ids.has(p.id));made.forEach(p=>drop('people/'+p.id));render()})}});
+$('pldlg').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();plClose(false);return}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!$('pasteGo').disabled){e.preventDefault();$('pasteGo').click();return}
+  if(e.key==='Tab'){const f=[...$('pldlg').querySelectorAll('button:not([disabled]),input:not([disabled]),textarea')].filter(x=>x.offsetParent);if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});
 $('addj').addEventListener('submit',e=>{e.preventDefault();if(addPerson('j',$('jign').value.trim(),{})){$('jign').value='';$('jign').focus()}});
 $('plist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.pc){const[pid,cid]=b.dataset.pc.split('|');const p=people.find(x=>x.id===pid);const pc=pCats(p);{const jb=judges().find(j=>ignKey(j.ign)===ignKey(p.ign));if(jb&&!pc.includes(cid)&&jCats(jb).includes(cid))return toast(p.ign+' judges '+catName(cid)+', so they can\'t enter it. Untick it on their judge card first.')}p.cats=pc.includes(cid)?pc.filter(x=>x!==cid):[...pc,cid];delete p.cat;save('people',p);render()}
@@ -2417,12 +2458,54 @@ body[data-v=board] .ci{display:none!important}
 #plist button.tg[data-here][aria-pressed=true]::before{background:var(--cyan)}
 #plist button.tg[data-here][aria-pressed=true]::after{transform:translateX(18px);background:var(--oncyan)}
 #plist button.tg[data-here]:active{transform:none}
-/* Paste a list */
-#pasteBox{display:grid;gap:var(--sp2);margin-top:var(--sp3);padding:var(--sp4);border:1px dashed var(--line2);border-radius:var(--r2)}
-#pasteBox[hidden]{display:none}
-#pasteBox label code{font-size:13px}
-#pasteBox p{margin:0}
-#pasteBtn[aria-expanded=true]{border-color:var(--cyan);color:var(--cyan)}
+/* Paste a list: dialog (shares the person dialog's frame), own defaults, preview table */
+#pldlg{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:var(--sp4);z-index:6}
+#pldlg[hidden]{display:none}
+#pldlg .plin{background:var(--panel);border:1px solid var(--line);border-radius:var(--r3);padding:var(--sp5);padding-bottom:0;width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;display:grid;gap:var(--sp3);box-sizing:border-box}
+#pldlg .plin>.row{flex-wrap:nowrap}
+#pldlg h3{margin:0;font:700 20px/1.2 Rajdhani,sans-serif;color:var(--ink)}
+#pldlg p{margin:0;font-size:13px}
+#pldlg code{font-size:13px}
+#pasteIn{width:100%;box-sizing:border-box;min-height:120px;resize:vertical;font:15px/1.5 Inter,sans-serif}
+.pldef{display:grid;gap:var(--sp2);padding:var(--sp3) var(--sp4);border-radius:var(--r2);background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pldef label.ck{margin:0}
+.pldr{align-items:center;gap:var(--sp3)}
+#pldlg .chips{display:flex;flex-wrap:wrap;gap:var(--sp2)}
+#pldlg .chips button.cc{height:var(--hs);min-height:var(--hs);padding:0 var(--sp3);font-size:14px}
+.plsum{align-items:baseline}
+.plsum .muted{font-size:13px}
+#plPrev{display:grid;gap:var(--sp2)}
+#plPrev:empty{display:none}
+#plPrev .scroll{max-height:min(320px,40vh);overflow:auto;border-top:1px solid var(--line)}
+.pltab{width:100%}
+.pltab td{vertical-align:top;padding-block:var(--sp2)}
+.pltab tr.skip td{color:var(--dim)}
+.pltab tr.skip .pln,.pltab tr.skip .plc{opacity:.6}
+.pln{display:inline-flex;align-items:center;gap:var(--sp1);font-weight:600;overflow-wrap:anywhere}
+.pltab td small{display:block;font-size:12px;margin-top:2px}
+.plc{display:flex;flex-wrap:wrap;gap:var(--sp1)}
+.plc .cc{display:inline-flex;align-items:center;height:24px;padding:0 var(--sp2);border-radius:var(--r1);border:1px solid var(--line2);font-size:12px;color:var(--ink2);white-space:nowrap}
+.plc .cc.on{background:color-mix(in srgb,var(--cyan) 14%,transparent);border-color:color-mix(in srgb,var(--cyan) 50%,var(--line2));color:var(--ink)}
+.plc .cc.bad{border-style:dashed;color:var(--dim);text-decoration:line-through}
+.plst{display:inline-flex;align-items:center;gap:var(--sp1);font-size:13px;white-space:nowrap}
+.plst svg{width:16px;height:16px;flex:none}
+.plst.new{color:var(--ok);font-weight:600}
+.plfoot{position:sticky;bottom:0;justify-content:flex-end;gap:var(--sp2);padding:var(--sp3) 0 var(--sp5);margin-top:calc(-1 * var(--sp1));background:var(--panel);border-top:1px solid var(--line)}
+@media(max-width:640px){
+  #pldlg{padding:0;place-items:stretch}
+  #pldlg .plin{width:100%;max-height:100vh;height:100%;border-radius:0;border:0;padding:var(--sp4);padding-bottom:0;align-content:start}
+  .plfoot{padding-bottom:var(--sp4)}
+  .plfoot button{flex:1}
+  #plPrev .scroll{max-height:none}
+}
+@media(max-width:600px){
+  .pltab tr{grid-template-columns:1fr auto;gap:var(--sp1) var(--sp3);align-items:center}
+  .pltab td{padding:0!important}
+  .pltab td::before{content:none!important}
+  .pltab td:nth-child(2){grid-column:1/-1;grid-row:2}
+  .pltab td:nth-child(2):has(.plc:empty){display:none}
+  .pltab td:nth-child(3){grid-column:2;grid-row:1}
+}
 /* Results */
 .resh{display:flex;flex-wrap:wrap;gap:var(--sp2) var(--sp3);align-items:center;justify-content:space-between;margin:var(--sp3) 0}
 .resh:empty{display:none}
