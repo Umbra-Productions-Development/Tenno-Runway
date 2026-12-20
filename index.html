@@ -148,6 +148,7 @@ section.tabs{padding:0;overflow:hidden}
 .calls i{width:48px;height:48px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font:700 22px Rajdhani,sans-serif;font-style:normal}
 .calls i.on{background:var(--bad);border-color:var(--bad);color:#fff}
 .calls span{font:700 32px Rajdhani,sans-serif}
+.calls span.tag{font:500 13px Inter,sans-serif}
 .card{border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:6px;background:var(--panel)}
 .now .card{background:var(--bg)}
 .card .n{font:700 26px/1.1 Rajdhani,sans-serif;overflow-wrap:anywhere}
@@ -240,6 +241,22 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
 .now.vote .chip.ok{border-color:var(--ok);color:var(--ok)}
 .now.vote .chip.ok::after{content:"\2713";margin-left:6px}
 .now.vote .row.timer{align-items:center}
+/* L1 ROLE VIEWS: judges, crew and contestants with View only access get short pages of their own on Event, People and Categories,
+   with only what they need (no forms, codes or switches). Hosts and roles that can change a page still get the full page. Delete this block and the L1 script to undo. */
+body:not(.lite) .wrap.lite{display:none!important}
+body.lite main .wrap[data-view]:not(.lite){display:none!important}
+.litegrid{display:grid;gap:var(--sp4);grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}
+.litegrid>section{margin:0;display:grid;gap:var(--sp3);align-content:start}
+.litegrid>section>h3{margin:0}
+.litegrid p{margin:0}
+ul.ll{list-style:none;margin:0;padding:0;display:grid}
+ul.ll li{display:flex;justify-content:space-between;align-items:center;gap:var(--sp1) var(--sp3);flex-wrap:wrap;min-height:var(--h);padding:var(--sp1) 0;border-top:1px solid var(--line)}
+ul.ll li:first-child{border-top:0}
+ul.ll li>span:first-child{display:inline-flex;align-items:center;gap:var(--sp2);font-weight:600}
+ul.ll li .tag{margin-left:0}
+ul.ll li.sub{display:block;font-weight:400}
+.litegrid .chip{padding:2px 10px}
+.litegrid .chips+.lbl,.litegrid .ll+.lbl{margin-top:var(--sp2)}
 </style>
 </head>
 <body data-v="setup">
@@ -483,6 +500,12 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
     <div id="roleAlt" style="margin-top:12px"><label for="roleMe" style="max-width:360px">No code yet? Pick your name</label><select id="roleMe" style="max-width:360px"></select></div>
     <div id="roleBody" style="margin-top:14px;display:grid;gap:12px"></div>
   </section>
+</div>
+
+<!-- ROLE VIEWS (L1): a judge, crew member or contestant with View only access sees this short page instead of Event, People or Categories -->
+<div class="wrap lite" data-view="setup people cats">
+  <div class="phead"><h1 id="liteH"></h1><p class="muted" id="liteP"></p></div>
+  <div id="liteBody" class="litegrid"></div>
 </div>
 
 <!-- JUDGE -->
@@ -770,7 +793,9 @@ function auRun(a,b){if(!b)return;a=a||{...b,st:{},calls:{},time:{},locks:{},read
     if(v1&&(!v0||v0.k!==v1.k)){const[n,c]=kName(v1.k);auAdd(ev,'show',`Judges are voting on ${n} (${c}): ${Math.round(v1.ms/1000)} s`)}
     else if(v0&&v1&&v0.k===v1.k&&(v1.add|0)>(v0.add|0)){const[n]=kName(v1.k);auAdd(ev,'show',`Added 15 s to the vote on ${n}`)}
     if(v0&&(!v1||v1.k!==v0.k)){const[n]=kName(v0.k),js=judgesFor(slotOf(v0.k).cid),vn=js.filter(j=>jScore(v0.k,j.id)!=null).length;auAdd(ev,'show',`Voting on ${n} ended: ${vn} of ${js.length} judges voted`)}
-    Object.keys(c1).forEach(k=>{if((c1[k]|0)>(c0[k]|0)){const[n,c]=kName(k);auAdd(ev,'show',`Called ${n} (${c}): call ${c1[k]} of ${b.callLimit||3}`)}});}
+    Object.keys(c1).forEach(k=>{if((c1[k]|0)>(c0[k]|0)){const[n,c]=kName(k);auAdd(ev,'show',`Called ${n} (${c}): call ${c1[k]} of ${b.callLimit||3}`)}});
+    const L0=a.later||{},L1=b.later||{};Object.keys(L1).forEach(k=>{if(!L0[k]){const[n,c]=kName(k);auAdd(ev,'show',`Moved ${n} to the end of ${c}: `+(L1[k]==='all'?'one last call':`${(b.callLimit||3)-(c1[k]|0)} call${(b.callLimit||3)-(c1[k]|0)===1?'':'s'} left`))}});
+    if(b.cur&&b.cur!==a.cur&&L1[b.cur]==='all'&&b.phase==='calling'){const[n,c]=kName(b.cur);auAdd(ev,'show',`Called ${n} (${c}): last chance`)}}
   const l0=a.locks||{},l1=b.locks||{};new Set([...Object.keys(l0),...Object.keys(l1)]).forEach(c=>{if(!!l0[c]!==!!l1[c])auAdd(ev,'score',l1[c]?`Locked ${catName(c)}: its scores are final`:`Unlocked ${catName(c)}: scores can change again`)});
   if((a.tie||'best')!==(b.tie||'best'))auAdd(ev,'score','Changed the tie rule',a.tie||'best',b.tie||'best');
   if(JSON.stringify(a.tieOrd||{})!==JSON.stringify(b.tieOrd||{}))auAdd(ev,'score','Changed the order of tied places',null,null,'tieord');
@@ -859,7 +884,7 @@ function evCats(){const e=curEv();if(!e)return[];const ids=e.cats||[];return cat
 
 // ---- run state (one doc per event in "runs")
 const ZD={wait:'Waiting room',run:'Runway hall',jt:"Judges' table",gal:'Spectator gallery'};
-const runBlank=id=>({id,order:[],st:{},calls:{},time:{},cur:null,phase:'on',timer:{start:null,acc:0,run:false},min:3,callLimit:3,max:10,beep:true,hide:false,crew:[],zones:{...ZD},mode:'manual',walk:30,vote:30,voting:null,running:false,driver:null,callAt:null,lastCid:null,catOrder:null,chatCopy:true,rev:0});
+const runBlank=id=>({id,order:[],st:{},calls:{},later:{},time:{},cur:null,phase:'on',timer:{start:null,acc:0,run:false},min:3,callLimit:3,max:10,beep:true,hide:false,crew:[],zones:{...ZD},mode:'manual',walk:30,vote:30,voting:null,running:false,driver:null,callAt:null,lastCid:null,catOrder:null,chatCopy:true,rev:0});
 let DEV;try{DEV=sessionStorage.getItem('fcw-dev')||Math.random().toString(36).slice(2);sessionStorage.setItem('fcw-dev',DEV)}catch(e){DEV=Math.random().toString(36).slice(2)}
 const R=()=>{const r=runs.find(x=>x.id===selEv);return Object.assign(runBlank(selEv),r||{},{zones:{...ZD,...(r?.zones||{})}})};
 let RS=null; // working copy of the current run
@@ -882,7 +907,9 @@ const dur=()=>Math.max(30,Math.round(RS.min*60))*1000;
 const fmt=ms=>{const neg=ms<0;ms=Math.abs(ms);const s=Math.ceil(ms/1000);return (neg?'+':'')+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function resetTimer(){RS.timer={start:null,acc:0,run:false};beeped=false}
 const walkRem=()=>Math.max(0,RS.walkLeft!=null?RS.walkLeft:RS.walk*1000-(Date.now()-(RS.callAt||Date.now())));
-function callUp(k){resetTimer();RS.voting=null;RS.walkLeft=null;RS.cur=k||null;if(k){RS.calls[k]=(RS.calls[k]|0)+1;RS.phase='calling';RS.callAt=Date.now()}}
+// Calls (person's rule 12/20): callLimit calls in all, over at most 2 chances. Call later on the first chance moves them to the end of their category
+// and keeps the calls used. RS.later[k]='early' = the second chance gets only the calls left; 'all' = every call was used, so the second chance is one last call.
+function callUp(k){resetTimer();RS.voting=null;RS.walkLeft=null;RS.cur=k||null;if(k){if(RS.later?.[k]!=='all')RS.calls[k]=(RS.calls[k]|0)+1;RS.phase='calling';RS.callAt=Date.now()}}
 const advance=()=>callUp(waiting()[0]);
 function finishCur(){const k=RS.cur;if(k){RS.st[k]='done';RS.time[k]=elapsed();RS.lastCid=slotOf(k).cid}RS.cur=null;resetTimer();RS.voting=k&&(+RS.vote||0)>0&&judgesFor(slotOf(k).cid).length?{k,at:Date.now(),ms:RS.vote*1000,by:DEV,next:false}:null}
 // ---- judges' voting window after each presentation: RS.voting={k,at,ms,by,next,left}; left is set while paused (automatic mode)
@@ -979,8 +1006,46 @@ function applyPerms(){const v=document.body.dataset.v,k=roleKind();document.quer
   document.querySelectorAll('nav span.g').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.matches('span.g')){if(!n.hidden)any=true;n=n.nextElementSibling}g.hidden=!any});
   document.body.classList.toggle('rolelim',!!k&&k!=='org');
   if(perm(v)==='none'&&v!=='role'){const h=perm(roleHome())==='none'?'role':roleHome();try{history.replaceState(null,'','#'+h)}catch(err){}route(h);return}
-  document.body.classList.toggle('ro',perm(v)==='view');const rb=$('roBar');if(rb&&rb.parentElement!==document.querySelector(`main [data-view~="${v}"]`)?.parentElement){const w=document.querySelector(`main .wrap[data-view~="${v}"]`);if(w)w.prepend(rb)}}
+  document.body.classList.toggle('lite',liteOn(v));document.body.classList.toggle('ro',perm(v)==='view'&&!liteOn(v));const rb=$('roBar');if(rb&&rb.parentElement!==document.querySelector(`main [data-view~="${v}"]`)?.parentElement){const w=document.querySelector(`main .wrap[data-view~="${v}"]`);if(w)w.prepend(rb)}}
 function permTable(){const e=curEv(),lk=!!e?.lock,K=['j','cam','que','ush','c','p'];return `<div class="card"><span class="lbl">What each role sees</span><span class="muted">On their own device, judges and crew get only these pages in the menu once they enter their code or pick their name. You, the host, always see everything.</span><div class="scroll"><table class="stack ptab"><thead><tr><th>Page</th>${K.map(k=>`<th>${RK[k]}</th>`).join('')}</tr></thead><tbody>${PAGES.map(([v,n])=>`<tr><td>${n}</td>${K.map(k=>`<td><select data-perm="${k}|${v}" aria-label="${n} for ${RK[k]}">${[['edit','Can change'],['view','View only'],['none','Hidden']].map(([o,l])=>`<option value="${o}"${(e?.perms?.[k]?.[v]||PERM0[k][v])===o?' selected':''}>${l}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}</tbody></table></div><label class="ck"><input type="checkbox" id="permLock"${lk?' checked':''}>Visitors without a code see only My role and the Audience screen</label>${lk?`<span class="muted">On another device, sign in with your organization name and password.</span>`:''}</div>`}
+// ---- L1 role views: a judge, crew member or contestant whose access to Event, People or Categories is View only gets a short page of their own
+const LITE=['setup','people','cats'];
+const liteOn=v=>{const k=roleKind();return !!k&&k!=='org'&&LITE.includes(v)&&perm(v)==='view'};
+const myPerson=()=>/^[jp]-/.test(myRole)?people.find(x=>x.id===myRole.slice(2)&&x.ev===selEv)||null:null;
+// the categories that are this person's job: judges = the ones they judge (all when none ticked), contestants = the ones they enter, crew = all
+function myCatIds(){const k=roleKind(),m=myPerson(),cs=catSeq();if(k==='j'&&m){const jc=jCats(m);return jc.length?cs.filter(id=>jc.includes(id)):cs}if(k==='p')return m?cs.filter(id=>pCats(m).includes(id)):[];return cs}
+const cParts=c=>{const[a,...r]=String(c?.name||'').split(' · ');return[a,r.join(' · ')]};
+const youTag=on=>on?' <span class="tag ok">You</span>':'';
+const llCats=ids=>`<ul class="ll">${ids.map(id=>{const c=cats.find(x=>x.id===id),[a,b]=cParts(c),n=allSlots().filter(k=>slotOf(k).cid===id).length;return `<li><span>${esc(a)}</span><span class="muted">${esc(b)}${c?.show?' · Showcase':''}${roleKind()==='p'?'':` · ${n} contestant${n===1?'':'s'}`}</span></li>`}).join('')||'<li class="sub muted">None yet. Ask the host.</li>'}</ul>`;
+function pStat(k){const p=slotOf(k).p,st=RS.st?.[k];return RS.cur===k?['ok',RS.phase==='calling'?'Being called':'On stage']:st==='done'?['','Presented']:st==='out'?['','No-show']:!p.conf?['warn','Not confirmed']:p.here?['ok','Here']:['','Not here yet']}
+function liteEvent(e){const k=roleKind(),ph=e.startAt?phaseTimes(e):[],cp=curPhase(e),tm=x=>new Date(x).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  const sched=ph.length?`<section><h3>Schedule</h3><ul class="ll">${ph.map(p=>`<li><span>${esc(p.name)}${cp?.id===p.id?' <span class="tag ok">Now</span>':''}</span><span class="muted">${tm(p.a)} to ${tm(p.b)}</span>${p.note?`<span class="muted" style="flex-basis:100%">${esc(p.note)}</span>`:''}</li>`).join('')}</ul></section>`:'';
+  const cs=`<section><h3>${k==='j'?'You judge':k==='p'?'You present in':'Categories'}</h3>${llCats(myCatIds())}${perm('cats')!=='none'?'<a class="go" href="#cats">See what\'s allowed</a>':''}</section>`;
+  const wh=RS.where?`<section><h3>Where</h3><p>${esc(RS.where)}</p></section>`:'',pl=prizeLines();
+  const pz=pl.length?`<section><h3>Prizes</h3><ul class="ll">${pl.map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ul></section>`:'';
+  return sched+cs+wh+pz}
+function litePeople(){const k=roleKind(),m=myPerson(),ids=myCatIds(),o=order(),isP=k==='p';
+  const cards=ids.map(cid=>{const c=cats.find(x=>x.id===cid),[a,b]=cParts(c),ks=o.filter(x=>slotOf(x).cid===cid&&(!isP||slotOf(x).p.conf||slotOf(x).pid===m?.id));
+    return `<section><h3>${esc(a)}</h3><span class="muted">${esc(b)} · ${ks.length} contestant${ks.length===1?'':'s'}</span><ul class="ll">${ks.map(x=>{const s0=slotOf(x),t=isP?null:pStat(x);return `<li><span>${ri('p')}${esc(s0.p.ign)}${youTag(s0.pid===m?.id)}</span>${t?`<span class="tag${t[0]?' '+t[0]:''}">${t[1]}</span>`:''}</li>`}).join('')||'<li class="sub muted">Nobody yet.</li>'}</ul></section>`}).join('');
+  const js=isP?judges().filter(j=>ids.some(cid=>judgesFor(cid).includes(j))):judges();
+  const jc=js.length?`<section><h3>Judges</h3><ul class="ll">${js.map(j=>`<li><span>${ri('j')}${esc(j.ign)}${youTag(j.id===m?.id)}</span><span class="muted">${jCats(j).length?jCats(j).map(id=>esc(catName(id))).join(', '):'Every category'}</span></li>`).join('')}</ul></section>`:'';
+  const crew=isP?[]:(RS.crew||[]);
+  const cc=crew.length?`<section><h3>Crew</h3><ul class="ll">${crew.map(x=>{const P=CREWP[crewKind(x)]||{},w=x.where||P.where;return `<li><span>${ri('c')}${esc(x.ign)}${youTag('c-'+x.id===myRole)}</span><span class="muted">${esc(x.role||'Crew')}${w?' · '+esc(w):''}</span></li>`}).join('')}</ul></section>`:'';
+  return (cards||'<p class="muted">No categories yet.</p>')+jc+cc}
+function liteCats(){return myCatIds().map(id=>{const c=cats.find(x=>x.id===id);if(!c)return'';const[a,b]=cParts(c),items=c.items||[];
+  const rules=RG.map(([g,gn])=>{const ks=KINDS.filter(x=>x[2]===g);if(!ks.length)return'';const lk=ks.every(x=>locked(c,x[0])),vals=ks.map(x=>ruleOf(c,x[0]));
+    if(lk||vals.every(v=>v===vals[0]))return `<li><span>${gn}</span><span class="muted">${lk?'Not allowed: free items only':RL[vals[0]]}</span><span class="t" style="flex-basis:100%">${esc(ks.map(x=>x[1]).join(', '))}</span></li>`;
+    return `<li><span>${gn}</span><span class="muted">Depends on the kind</span>${['all','list','none'].map(v=>{const n=ks.filter(x=>ruleOf(c,x[0])===v).map(x=>x[1]);return n.length?`<span class="muted" style="flex-basis:100%"><b>${RL[v]}:</b> ${esc(n.join(', '))}</span>`:''}).join('')}</li>`}).join('');
+  const grp=(t,l)=>l.length?`<span class="t">${t} (${l.length})</span><div class="chips">${l.map(i=>`<span class="chip">${esc(i.n)}</span>`).join('')}</div>`:'';
+  const ap=items.length?grp('Free',items.filter(i=>costFull(i.n,i.t)==='free'))+grp('Paid',items.filter(i=>costFull(i.n,i.t)==='paid'))+grp('Not sure',items.filter(i=>!costFull(i.n,i.t))):'<span class="muted">None picked one by one yet.</span>';
+  return `<section><h3>${esc(a)}</h3><span class="muted">${c.tier==='free'?'Free items only':c.tier==='paid'?'Paid items allowed':esc(b)}${c.show?' · Showcase: judges also score pose, emotes and animations':''}</span>${c.theme?`<p>${esc(c.theme)}</p>`:''}<span class="lbl">What's allowed</span><ul class="ll">${rules}</ul><span class="lbl">Approved items</span>${ap}</section>`}).join('')||'<p class="muted">No categories for you yet. Ask the host.</p>'}
+function renderLite(){const v=document.body.dataset.v,on=liteOn(v);document.body.classList.toggle('lite',on);if(!on)return;const e=curEv(),k=roleKind();
+  if(!e){$('liteH').textContent='Nothing here yet';$('liteP').textContent='The host has not set up an event.';$('liteBody').innerHTML='';return}
+  const H={setup:[e.name,whenText(e)],
+    people:['People',k==='j'?'Contestants in the categories you judge, the other judges and the crew.':k==='p'?'Who is in your categories and who judges them.':'Contestants by category with who is here, plus judges and crew.'],
+    cats:['Categories',k==='j'?'The categories you judge and what each one allows.':k==='p'?'Your categories and what you may wear in each.':'This event\'s categories and what each one allows.']}[v];
+  $('liteH').textContent=H[0];$('liteP').textContent=H[1];
+  $('liteBody').innerHTML=v==='setup'?liteEvent(e):v==='people'?litePeople():liteCats()}
 function renderRole(){
   const ms=members(),prev=myRole;
   const cl=codeList(),anyCode=cl.some(x=>x.code);
@@ -994,12 +1059,12 @@ function renderRole(){
   if(myRole==='org'){const g=gate();const codes=`<div class="card"><span class="lbl">Access codes for Discord</span><span class="muted">Each judge, crew member and contestant enters their code under My role, and it sets their role on that device. The first letters show the role: JDG judge, STF crew, CNT contestant. On this site each code is that person's key, so send it only to them.</span><table class="stack"><thead><tr><th>Who</th><th>Code</th></tr></thead><tbody>${cl.map(x=>`<tr><td><b title="${esc(x.role)}">${rim(x.m)}${esc(x.ign)}</b></td><td><code>${codeOk(x.code)?esc(fmtCode(x.code)):'not made yet'}</code></td></tr>`).join('')}</tbody></table><div class="row">${cl.some(x=>!codeOk(x.code))?'<button type="button" class="pri" id="mkCodes">Make access codes</button>':''}${anyCode?'<button type="button" id="cpCodes">Copy codes for Discord</button>':''}</div></div>`;B.innerHTML=codes+permTable()+`<div class="card"><span class="lbl">Your job</span><span class="n">Host</span><span class="muted">You start the show and move each step. In manual mode the app asks the team for ready before the first call and before each new category.</span><a class="go" href="#run">Open Run the show</a></div>${og?`<div class="card"><span class="lbl">Ready check open</span><span>${esc(og.label)}: ${ms.filter(x=>isRdy(og.key,x.m)).length} of ${ms.length} ready</span></div>`:g?`<div class="card"><span class="lbl">Next step needs a ready check</span><span>${esc(g.label)}</span></div>`:''}${nowCard}`;return}
   if(myRole.startsWith('p-')){B.innerHTML=meP?contestantCards(meP)+nowCard:'<p class="muted">You are no longer in this event. Ask the host.</p>';return}
   const meM=ms.find(x=>x.m===myRole);if(!meM){B.innerHTML='<p class="muted">That person is no longer in this event. Pick again.</p>';return}
-  const job=myRole.startsWith('j-')?`<div class="card"><span class="lbl">Your job</span><span class="n">${ri('j')}Judge</span><span class="muted">${RS.where?'Be at '+esc(RS.where)+'. ':''}Score each look as it's presented.</span><a class="go" href="#judge">Open Judge scoring</a></div>`:(()=>{const cm0=(RS.crew||[]).find(x=>'c-'+x.id===myRole)||{},P=CREWP[crewKind(cm0)]||{},cm={...cm0,where:cm0.where||P.where,why:cm0.why||P.why};return `<div class="card"><span class="lbl">Your job</span><span class="n">${ri('c')}${esc(cm.role||'Crew')}</span>${cm.where?`<span>Where: ${esc(cm.where)}</span>`:''}${cm.when?`<span>When: ${esc(cm.when)}</span>`:''}${cm.why?`<span class="muted">${esc(cm.why)}</span>`:''}${(g=>g?`<a class="go" href="${g[0]}">${g[1]}</a>`:'')({cam:['#run','Open Run the show'],que:['#run','Open Run the show'],ush:['#people','Open People to check people in']}[crewKind(cm)])}</div>`})();
+  const job=myRole.startsWith('j-')?`<div class="card"><span class="lbl">Your job</span><span class="n">${ri('j')}Judge</span><span class="muted">${RS.where?'Be at '+esc(RS.where)+'. ':''}Score each look as it's presented.</span><span>${(()=>{const n=myCatIds().length;return n&&n===catSeq().length&&n>1?'You judge every category:':'You judge '+(n===1?'this category:':'these categories:')})()}</span>${llCats(myCatIds())}<a class="go" href="#judge">Open Judge scoring</a></div>`:(()=>{const cm0=(RS.crew||[]).find(x=>'c-'+x.id===myRole)||{},P=CREWP[crewKind(cm0)]||{},cm={...cm0,where:cm0.where||P.where,why:cm0.why||P.why};return `<div class="card"><span class="lbl">Your job</span><span class="n">${ri('c')}${esc(cm.role||'Crew')}</span>${cm.where?`<span>Where: ${esc(cm.where)}</span>`:''}${cm.when?`<span>When: ${esc(cm.when)}</span>`:''}${cm.why?`<span class="muted">${esc(cm.why)}</span>`:''}${(g=>g?`<a class="go" href="${g[0]}">${g[1]}</a>`:'')({cam:['#run','Open Run the show'],que:['#run','Open Run the show'],ush:['#people','Open People to check people in']}[crewKind(cm)])}</div>`})();
   const rd=og?(isRdy(og.key,myRole)?`<div class="rdy"><span class="lbl">${esc(og.label)}</span><span class="n" style="color:var(--ok)">You're marked ready ✓</span><button type="button" data-rdyme="${esc(myRole)}">I'm not ready after all</button></div>`:`<div class="rdy"><span class="lbl">The host asks: ready?</span><span>${esc(og.label)}</span><button type="button" class="pri bigbtn" data-rdyme="${esc(myRole)}">I'm ready</button></div>`):'<p class="muted">No ready check right now. When the host asks, a big "I\'m ready" button shows up here.</p>';
   B.innerHTML=rd+job+nowCard}
 function contestantCards(p){const ks=order().filter(k=>slotOf(k).pid===p.id),w=waiting(),where=RS.where?' Go to '+esc(RS.where)+'.':'';
-  const line=k=>{const c=slotOf(k).c,st=RS.st?.[k],i=w.indexOf(k);const t=RS.cur===k?(RS.phase==='calling'?'<b style="color:var(--ok)">You are being called now.</b>'+where:'<b>You are on stage.</b>'):st==='done'?(voteOpen()&&RS.voting.k===k?'Done. The judges are voting now.':'Done. Thanks!'):st==='out'?'Missed your turn.':i===0?'<b>You are next.</b>'+where:i>0?i+(i===1?' look':' looks')+' before you':'Waiting to be checked in';return `<li><span>${esc(c?.name||'Category')}</span><span class="muted">${t}</span></li>`};
-  return `<div class="card"><span class="lbl">Your entry</span><span class="n">${ri('p')}${esc(p.ign)}</span>${ks.length?`<ul class="ctl">${ks.map(line).join('')}</ul>`:'<span class="muted">You are not in a category yet. Ask the host.</span>'}${perm('cats')!=='none'?'<a class="go" href="#cats">See what each category allows</a>':''}</div>`}
+  const line=k=>{const c=slotOf(k).c,st=RS.st?.[k],i=w.indexOf(k);const t=RS.cur===k?(RS.phase==='calling'?'<b style="color:var(--ok)">You are being called now.</b>'+where:'<b>You are on stage.</b>'):st==='done'?(voteOpen()&&RS.voting.k===k?'Done. The judges are voting now.':'Done. Thanks!'):st==='out'?'Missed your turn.':i===0?'<b>You are next.</b>'+where:i>0?i+(i===1?' look':' looks')+' before you':'Waiting to be checked in';return `<li><span>${esc(c?.name||'Category')}</span><span class="muted">${t}${RS.later?.[k]&&!st?(RS.later[k]==='all'?' Second chance: one last call.':' Second chance: '+Math.max(0,RS.callLimit-(RS.calls[k]|0))+' calls left.'):''}</span></li>`};
+  return `<div class="card"><span class="lbl">Your job</span><span class="n">${ri('p')}${esc(p.ign)}</span>${ks.length?`<span>You present a look in ${ks.length===1?'this category:':ks.length+' categories:'}</span><ul class="ctl">${ks.map(line).join('')}</ul>`:'<span class="muted">You are not in a category yet. Ask the host.</span>'}${perm('cats')!=='none'?'<a class="go" href="#cats">See what each category allows</a>':''}</div>`}
 // ---- prizes: event.prizes=[{from,to,what,scope,split}], prizeNone. Only places 1-3, one each, are editable for now.
 const prizesOf=()=>curEv()?.prizes||[];
 function prizeFor(place,cid){const e=curEv();if(!e||e.prizeNone)return '';const want=cid?'cat':'';const p=prizesOf().find(x=>(x.scope||'')===want&&place>=x.from&&place<=x.to&&x.what);return p?p.what:''}
@@ -1018,7 +1083,7 @@ function render(){
   $('cats').innerHTML=cats.map(c=>`<li><button type="button" data-id="${esc(c.id)}" class="${c.id===selCat?'on':''}"><span>${esc(c.name)}</span><small>${(c.items||[]).length}</small></button></li>`).join('');
   $('events').innerHTML=events.map(e=>`<li><button type="button" data-id="${esc(e.id)}" class="${e.id===selEv?'on':''}"><span>${esc(e.name)}</span><small>${esc(e.date||'')}${e.start?' '+esc(e.start):''}</small></button></li>`).join('');
   {const nf=$('newFrom'),nv=nf.value;nf.innerHTML='<option value="">A blank event</option>'+events.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');nf.value=events.some(e=>e.id===nv)?nv:'';$('newFromW').hidden=!events.length;$('newFromNote').hidden=!nf.value}
-  renderEvent();renderCat();renderChecker();renderRun();renderRes();renderJudge();renderRole();renderOverlay();applyPerms();
+  renderEvent();renderCat();renderChecker();renderRun();renderRes();renderJudge();renderRole();renderOverlay();renderLite();applyPerms();
 }
 let newCats=new Set(),pFil='all';
 // compact category label: theme name, then Free / Paid / Showcase small
@@ -1119,7 +1184,7 @@ function stage(){
   const e=curEv();if(!e)return '<p class="muted">Add an event first, under Event.</p>';
   const w=waiting(),nh=notHere(),c=RS.cur?slotOf(RS.cur):null,o=order(),done=o.filter(k=>RS.st[k]==='done').length,out=o.filter(k=>RS.st[k]==='out').length,unc=o.filter(k=>!confd(k)&&!RS.st[k]).length;
   if(!o.length)return `<h2>${esc(e.name)}</h2><p class="muted">No presentations yet. Under People, add participants and tick the categories they enter.</p>`;
-  const nx=(k,l,dim)=>{if(!k)return'';const s=slotOf(k);return `<div class="card"><span class="lbl">${l}</span><span class="n">${esc(s.p.ign)}</span><span class="muted">${esc(s.c?.name)}${srcTag(s.p)}${RS.calls[k]?' · called '+RS.calls[k]+'×':''}</span>${dim?'':`<div class="row cpl" data-host><code>/invite ${esc(s.p.ign)}</code><button type="button" data-copy="${esc(s.p.ign)}" aria-label="Copy /invite ${esc(s.p.ign)}">Copy</button></div>`}</div>`};
+  const nx=(k,l,dim)=>{if(!k)return'';const s=slotOf(k);return `<div class="card"><span class="lbl">${l}</span><span class="n">${esc(s.p.ign)}</span><span class="muted">${esc(s.c?.name)}${srcTag(s.p)}${RS.calls[k]?' · called '+RS.calls[k]+'×':''}${RS.later?.[k]?' · second chance':''}</span>${dim?'':`<div class="row cpl" data-host><code>/invite ${esc(s.p.ign)}</code><button type="button" data-copy="${esc(s.p.ign)}" aria-label="Copy /invite ${esc(s.p.ign)}">Copy</button></div>`}</div>`};
   const cs=catSeq(),rc=roundCid(),rOf=o.filter(k=>slotOf(k).cid===rc),rDone=rOf.filter(k=>RS.st[k]).length;
   const auto=RS.mode==='auto',walkLeft=c&&RS.phase==='calling'?Math.max(0,RS.walk*1000-(Date.now()-(RS.callAt||Date.now()))):0;
   // Play/Pause exists only in automatic mode, so there is always exactly one Pause and one gold button
@@ -1127,10 +1192,10 @@ function stage(){
   const bar=`<div class="row between ctl" data-host><div class="row">${play}<div class="chips" role="group" aria-label="Mode"><button type="button" class="tg" data-mode="manual" aria-pressed="${!auto}" title="You move each step">Manual</button><button type="button" class="tg" data-mode="auto" aria-pressed="${auto}" title="Walk-up time, presentation timer, then the next entrant, on its own">Automatic</button></div></div><span class="muted" id="autoMsg">${auto?(RS.running?(RS.driver===DEV?'Rolling the queue from this device':'Running from another device'):'Press Play to roll the queue'):'You move each step'}</span></div>`;
   const left=w.length,round=rc?`<div class="row between" style="margin-bottom:10px"><span class="big" style="font-size:24px">Category ${cs.indexOf(rc)+1} of ${cs.length}: ${esc(catName(rc))}</span><span class="muted">${rDone} of ${rOf.length} presented here · ${left} presentation${left===1?'':'s'} to go${left?', about '+minsTxt(left*RS.min):''}</span></div>`:'';
   let now;
-  if(c&&RS.phase==='calling'){const n=RS.calls[c.k]|0,lim=RS.callLimit;
+  if(c&&RS.phase==='calling'){const n=RS.calls[c.k]|0,lim=RS.callLimit,sec=RS.later?.[c.k],last=sec==='all';
     now=`<div class="now"><span class="lbl">Calling to the stage</span><span class="who">${esc(c.p.ign)}</span><span class="muted">${esc(c.c?.name)}${srcTag(c.p)}</span>
-    <div class="calls">${Array.from({length:lim},(_,i)=>`<i class="${i<n?'on':''}">${i+1}</i>`).join('')}<span>Call ${n} of ${lim}</span></div>${auto?`<div class="row"><span class="big" id="walkT">${RS.running?'Timer starts in '+fmt(walkRem()):'Walk-up paused at '+fmt(walkRem())}</span><button type="button" id="wReset" class="ic only" data-host title="Restart walk-up time" aria-label="Restart walk-up time">${ico('restart')}</button></div>`:''}
-    <div class="row" data-host><button type="button" class="pri" id="bHere">On stage, start timer</button>${n<lim?`<button type="button" id="bAgain">Call again (${n+1} of ${lim})</button><button type="button" id="bLater">Call later</button>`:`<button type="button" class="hot" id="bNo">Out of calls: no-show</button>`}</div>${cpRow(c.p.ign,1)}</div>`}
+    <div class="calls">${Array.from({length:lim},(_,i)=>`<i class="${i<n?'on':''}">${i+1}</i>`).join('')}<span>${last?'Last chance':`Call ${n} of ${lim}`}</span>${sec&&!last?'<span class="tag warn" title="Called later once: this chance has only the calls left">Second chance</span>':''}</div>${auto?`<div class="row"><span class="big" id="walkT">${RS.running?'Timer starts in '+fmt(walkRem()):'Walk-up paused at '+fmt(walkRem())}</span><button type="button" id="wReset" class="ic only" data-host title="Restart walk-up time" aria-label="Restart walk-up time">${ico('restart')}</button></div>`:''}
+    <div class="row" data-host><button type="button" class="pri" id="bHere">On stage, start timer</button>${n<lim&&!last?`<button type="button" id="bAgain">Call again (${n+1} of ${lim})</button>${sec?'':'<button type="button" id="bLater" title="Move to the end of this category. Calls used so far still count">Call later</button>'}`:sec?'<button type="button" class="hot" id="bNo">Out of calls: no-show</button>':'<button type="button" id="bLater" title="All calls are used: one last call at the end of this category">Last chance later</button><button type="button" class="hot" id="bNo">No-show</button>'}</div>${cpRow(c.p.ign,1)}</div>`}
   else if(c){now=`<div class="now"><span class="lbl">On the runway now</span><span class="who">${esc(c.p.ign)}</span><span class="muted">${esc(c.c?.name)}${srcTag(c.p)}${c.c?.show?' · judged on look plus pose, emotes and animations':''}</span>
     <div class="row timer">${ring()}<div class="row" data-host>${auto?'':`<button type="button" id="tRun">${RS.timer.run?'Pause':(RS.timer.acc?'Resume':'Start timer')}</button>`}<button type="button" id="tAdd">+30 s</button><button type="button" id="tReset" class="ic only" title="Restart time" aria-label="Restart time">${ico('restart')}</button></div></div>
     <div class="row" data-host><button type="button" class="pri" id="bDone"${(+RS.vote||0)>0?` title="Judges get ${RS.vote} s to vote, then the next entrant is called"`:''}>Done, call next</button><button type="button" id="bDoneOnly" title="Finish without calling anyone yet">Done</button></div>${cpRow(c.p.ign,0)}${auto&&RS.running?'<span class="muted">The next entrant is called when time runs out.</span>':''}</div>`}
@@ -1163,7 +1228,7 @@ function renderRun(){
   const lb=RS.hide?'':[ec.length>1||prizesOf().some(x=>!x.scope)?box('Overall',''):'',...ec.map(c=>box(c.name,c.id))].join('');
   const pz=prizeLines();
   if(fin)$('lbBox').innerHTML='';else $('lbBox').innerHTML=(lb?`<h3 style="margin-bottom:10px">Standings</h3><div class="lb">${lb}</div>`:'<p class="muted">Standings appear here once judges start scoring.</p>')+(pz.length?`<div class="card" style="margin-top:12px"><span class="lbl">Prizes</span>${pz.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'');
-  const row=(k,i,kind)=>{const s=slotOf(k);const tags=[s.c?.name,RS.calls[k]&&!RS.st[k]?`called ${RS.calls[k]}×`:'',result(k)!=null?'score '+show(result(k)):''].filter(Boolean).map(esc).join(' · ');
+  const row=(k,i,kind)=>{const s=slotOf(k);const tags=[s.c?.name,RS.calls[k]&&!RS.st[k]?`called ${RS.calls[k]}×`:'',RS.later?.[k]&&!RS.st[k]?'second chance':'',result(k)!=null?'score '+show(result(k)):''].filter(Boolean).map(esc).join(' · ');
     const a=kind==='q'?(k===c?'':`<button data-now="${esc(k)}">Call</button>`):kind==='u'?`<button data-confk="${esc(k)}">Confirm</button>`:kind==='h'?`<button data-herek="${esc(k)}">Here</button>`:`<button data-back="${esc(k)}">Back in queue</button>`;
     const dg=kind==='q'&&k!==c;return `<li class="${k===c?'live':i===0&&kind==='q'&&!c?'next':''}"${dg?` data-dk="${esc(k)}"`:''}><span class="pos">${dg?`<button type="button" class="hdl" data-drag="q" data-k="${esc(k)}" aria-label="Drag ${esc(s.p.ign)} to a new place, or use the arrow keys" title="Drag to reorder">⠿</button>`:''}${kind==='q'?(k===c?'▶':i+1):''}</span><div><b>${esc(s.p.ign)}</b><div class="t">${tags}</div></div><div class="act">${a}</div></li>`};
   const q=(c?[c]:[]).concat(w);let qi=0;
@@ -1275,7 +1340,7 @@ function voteTick(){if(!RS)return;const o=voteOpen();
   document.querySelectorAll('[data-votet]').forEach(x=>x.textContent=t)}
 function beep(){try{if(!actx)return;[0,.25,.5].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.2,actx.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d+.2);o.connect(g).connect(actx.destination);o.start(actx.currentTime+d);o.stop(actx.currentTime+d+.22)})}catch(e){}}
 const dWhen=()=>{const e=curEv();if(!e?.startAt)return '';const t=x=>Math.floor(x/1000);return ` <t:${t(e.startAt)}:F>${e.endAt?' to <t:'+t(e.endAt)+':t>':''}`};
-function briefing(){const Z=RS.zones,w=waiting(),e0=curEv(),L=[`**${e0?.name||''}**${dWhen()}`,...(e0?.startAt?['',...phaseTimes(e0).map(p=>`<t:${Math.floor(p.a/1000)}:t> **${p.name}**${p.note?': '+p.note:''}`)]:[]),...(RS.where?['',`**Where:** ${RS.where}`]:[]),'',`**Entrants:** when your name is called, come up and present. You get ${RS.callLimit} calls, then you lose that turn.${(+RS.vote||0)>0?` After each look the judges get ${RS.vote} seconds to vote.`:''}`];
+function briefing(){const Z=RS.zones,w=waiting(),e0=curEv(),L=[`**${e0?.name||''}**${dWhen()}`,...(e0?.startAt?['',...phaseTimes(e0).map(p=>`<t:${Math.floor(p.a/1000)}:t> **${p.name}**${p.note?': '+p.note:''}`)]:[]),...(RS.where?['',`**Where:** ${RS.where}`]:[]),'',`**Entrants:** when your name is called, come up and present. You get ${RS.callLimit} calls. Miss them all and you get one last call at the end of your category, then you lose that turn.${(+RS.vote||0)>0?` After each look the judges get ${RS.vote} seconds to vote.`:''}`];
   if(prizeLines().length)L.push('','**Prizes**',...prizeLines(),'');
   if(judges().length)L.push(`**Judges:** ${judges().map(j=>j.ign).join(', ')}`);
   if(RS.crew?.length){L.push('','**Crew**');RS.crew.forEach(m=>L.push(`- ${m.ign}: ${m.role||'Crew'}${m.where?' at '+m.where:''}${m.when?' ('+m.when+')':''}${m.why?'. '+m.why:''}`))}
@@ -1459,7 +1524,7 @@ document.addEventListener('click',e=>{
   if(d.up||d.down)return runAct(()=>{const k=d.up||d.down,w=waiting(),i=w.indexOf(k),o2=w[i+(d.up?-1:1)];if(!o2||slotOf(o2).cid!==slotOf(k).cid)return;const o=order(),a=o.indexOf(k),c=o.indexOf(o2);o[a]=o2;o[c]=k;RS.order=o});
   if(d.now)return runAct(()=>{if(RS.cur){if(RS.phase==='calling')RS.cur=null;else finishCur()}const o=order().filter(x=>x!==d.now);o.unshift(d.now);RS.order=o;callUp(d.now)});
   if(d.confk){const p=slotOf(d.confk).p;p.conf=true;save('people',p);render();return}
-  if(d.back)return runAct(()=>{delete RS.st[d.back];delete RS.calls[d.back];RS.order=order().filter(x=>x!==d.back).concat(d.back)},'Back in the running order');
+  if(d.back)return runAct(()=>{delete RS.st[d.back];delete RS.calls[d.back];if(RS.later)delete RS.later[d.back];RS.order=order().filter(x=>x!==d.back).concat(d.back)},'Back in the running order');
   switch(b.id){
     case 'bCall':return runAct(()=>{advance();chatCopy()});
     case 'bPlay':return runAct(()=>{if(RS.running){RS.running=false;const t=RS.timer;if(t.run){t.acc+=Date.now()-t.start;t.run=false;t.start=null}if(voteOpen())RS.voting.left=voteLeft();if(RS.cur&&RS.phase==='calling')RS.walkLeft=walkRem()}else{RS.running=true;RS.driver=DEV;const vo=voteOpen();if(!vo)RS.lastCid=null;if(vo){const v=RS.voting;if(v.left!=null){v.at=Date.now()-(v.ms-v.left);delete v.left}}else if(!RS.cur){advance();chatCopy()}else if(RS.phase==='on'&&!RS.timer.run){RS.timer.start=Date.now();RS.timer.run=true}else if(RS.phase==='calling'){RS.callAt=RS.walkLeft!=null?Date.now()-(RS.walk*1000-RS.walkLeft):Date.now();RS.walkLeft=null}}});
@@ -1468,7 +1533,9 @@ document.addEventListener('click',e=>{
     case 'bNext':return runAct(()=>{if(!RS.cur){if(voteOpen()){RS.voting.next=true;closeVote()}else{advance();chatCopy()}}else if(RS.phase==='calling')onStage();else{finishCur();advance();chatCopy()}});
     case 'bHere':return runAct(onStage);
     case 'bAgain':return runAct(()=>{RS.calls[RS.cur]++;RS.callAt=Date.now();if(RS.walkLeft!=null)RS.walkLeft=RS.walk*1000},'Call '+((RS.calls[RS.cur]|0)+1)+' of '+RS.callLimit);
-    case 'bLater':return runAct(()=>{const k=RS.cur;RS.cur=null;RS.order=order().filter(x=>x!==k).concat(k);advance()},'Moved to the back; calls used so far still count');
+    case 'bLater':{const k=RS.cur,s=slotOf(k),left=RS.callLimit-(RS.calls[k]|0),cid=s.cid;let nx=null;
+      runAct(()=>{RS.later={...(RS.later||{}),[k]:left>0?'early':'all'};RS.cur=null;resetTimer();RS.order=order().filter(x=>x!==k).concat(k);nx=waiting().find(x=>x!==k&&slotOf(x).cid===cid)||null;if(nx){callUp(nx);chatCopy()}else if(RS.mode==='auto')RS.running=false},
+        `${s.p.ign} moves to the end of ${catName(cid)}: `+(left>0?`${left} call${left===1?'':'s'} left`:'one last call')+(waiting().some(x=>x!==k&&slotOf(x).cid===cid)?'':'. Nobody else is waiting here, so call them when ready'));return}
     case 'bNo':return runAct(()=>{RS.st[RS.cur]='out';RS.cur=null;advance()},'Marked no-show');
     case 'bDone':return runAct(()=>{finishCur();if(RS.voting)RS.voting.next=true;else{advance();chatCopy()}});
     case 'vEnd':return runAct(()=>{if(RS.mode==='auto')RS.voting=null;else closeVote()});
@@ -1480,7 +1547,7 @@ document.addEventListener('click',e=>{
     case 'undoRun':if(runUndo.length){const prev=JSON.parse(runUndo.pop());RS=Object.assign(prev,{rev:(RS.rev|0)+1});runUndo.push('x');runUndo.pop();const i=runs.findIndex(x=>x.id===RS.id);if(i>=0)runs[i]=JSON.parse(JSON.stringify(RS));put('runs/'+RS.id,JSON.parse(JSON.stringify(RS)));render();toast('Undone')}return;
     case 'shuffle':return runAct(()=>{const w=waiting();for(let i=w.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[w[i],w[j]]=[w[j],w[i]]}let n=0;RS.order=order().map(k=>w.includes(k)?w[n++]:k)},'Shuffled');
     case 'groupCatX':return runAct(()=>{const ec=curEv().cats||[];const w=waiting().sort((a,b)=>ec.indexOf(slotOf(a).cid)-ec.indexOf(slotOf(b).cid));let n=0;RS.order=order().map(k=>w.includes(k)?w[n++]:k)},'Grouped by category');
-    case 'resetRound':if(d.arm){delete d.arm;b.textContent='Restart the round';return runAct(()=>{RS.st={};RS.calls={};RS.time={};RS.cur=null;resetTimer()},'Everyone is back in the running order (scores kept)')}d.arm=1;b.textContent='Click again to restart';setTimeout(()=>{if(d.arm){delete d.arm;b.textContent='Restart the round'}},4000);return;
+    case 'resetRound':if(d.arm){delete d.arm;b.textContent='Restart the round';return runAct(()=>{RS.st={};RS.calls={};RS.later={};RS.time={};RS.cur=null;resetTimer()},'Everyone is back in the running order (scores kept)')}d.arm=1;b.textContent='Click again to restart';setTimeout(()=>{if(d.arm){delete d.arm;b.textContent='Restart the round'}},4000);return;
     case 'copyBrief':return copy(briefing(),'Briefing copied');
     case 'copyUpd':return copy(discordText(),'Discord update copied');
     case 'copyFinal':return copy(finalText(),allLocked()?'Final results copied for Discord':'Standings copied (provisional: not every category is locked)');

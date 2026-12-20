@@ -32,7 +32,7 @@
   // Codes: ignore case, spaces and dashes; O means 0 and I/L mean 1 after the 3-letter role label. Shown as JDG-7K2M-Q9XR.
   const normCode = v => { v = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return v.length === 11 ? v.slice(0, 3) + v.slice(3).replace(/O/g, '0').replace(/[IL]/g, '1') : v };
   const fmtCode = c => c && c.length === 11 ? c.slice(0, 3) + '-' + c.slice(3, 7) + '-' + c.slice(7) : c;
-  const ROLE = m => m === 'org' ? 'Organizer' : /^j-/.test(m) ? 'Judge' : /^c-/.test(m) ? 'Staff' : /^p-/.test(m) ? 'Contestant' : '';
+  const ROLE = m => m === 'org' ? 'Host' : /^j-/.test(m) ? 'Judge' : /^c-/.test(m) ? 'Crew' : /^p-/.test(m) ? 'Contestant' : '';
   const homeOf = m => m === 'org' ? 'setup' : /^j-/.test(m) ? 'judge' : 'role';
 
   // ---------- keys on this device: [{k, m, ev, org, who, ev_name, at}], one active
@@ -67,15 +67,14 @@
 
   // ---------- Supabase calls (plain fetch, no library)
   const MSG = {
-    bad_key: 'That code doesn\u2019t work. Check it, or ask the organizer for a new one.',
+    bad_key: 'That code doesn\u2019t work. Check it, or ask the host for a new one.',
     slow_down: 'Too many wrong tries from this connection. Wait 10 minutes and try again.',
     wrong_sign_in: 'The organization name or password is not right.',
     name_taken: 'That name is already taken. Pick another one.',
     bad_name: 'Use 3 to 40 characters for the organization name.',
     short_password: 'Use at least 8 characters for the password.',
-    too_many_new: 'This connection already started 3 organizations today. Try again tomorrow.',
     site_full: 'This site is full right now (200 organizations). Try again in a few days.',
-    not_organizer: 'Only an organizer can do that.',
+    not_organizer: 'Only the host can do that.',
     read_only: 'This overlay link can\u2019t change anything.',
     too_big: 'This change is too large to save.',
     event_full: 'This organization is full (30,000 records).',
@@ -134,6 +133,8 @@
 
   async function pull(full) {
     const res = await rpc('wf_pull', { p_key: KEY, p_since: full ? 0 : since });
+    // The host gave this code another role: say so, then reopen the app in the new role.
+    if (!VIEW && me && me.m && res.me && res.me.m && res.me.m !== me.m) { changed_(me.m, res.me); return }
     const changed = new Set();
     if (full) {
       const there = new Set(res.docs.map(x => x.c + '/' + x.i));
@@ -248,7 +249,13 @@
   function lost() {
     if (gone) return; gone = true; clearTimeout(timer);
     if (VIEW) { addCss(); document.body.append(el('div', { id: 'wfGate' }, el('div', { class: 'in' }, el('h1', { text: 'This overlay link no longer works' }), el('p', { text: 'Copy the new link from Stream setup in Tenno Runway.' })))); return }
-    dropKey(KEY); gate('lost');
+    const was = keys().find(x => x.k === KEY) || me;
+    dropKey(KEY); gate('lost', was);
+  }
+  function changed_(from, to) {
+    gone = true; clearTimeout(timer);
+    upsert({ k: KEY, m: to.m, ev: to.ev || me.ev });
+    gate('changed', { from, to: to.m });
   }
 
   // ---------- screens (styled with the app's own tokens, see DESIGN.md)
@@ -294,10 +301,10 @@
 #wfGate .wfKeys .go{height:auto;padding:var(--sp2) var(--sp3)}
 #wfMine{display:grid;gap:var(--sp3);margin-bottom:var(--sp4);max-width:520px}
 #wfMine .lbl{font-size:13px;color:var(--dim);font-weight:600}
-#wfMine .row{display:flex;gap:var(--sp2);flex-wrap:wrap}
-#wfMine .row button{height:var(--hs);padding:0 var(--sp3)}
-#wfMine .end{color:var(--bad);background:transparent;border-color:var(--line2)}
-#wfMine .end[hidden]{display:none}
+.wfKeys .rm.del:hover,.wfKeys .rm.del:focus-visible{color:var(--bad);border-color:var(--bad)}
+body.hosted header .brand[data-wf]{cursor:pointer;border-radius:var(--r1)}
+body.hosted header .brand[data-wf]:hover{color:var(--cyan)}
+body.hosted header .brand[data-wf]:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
 #wfAddL{display:block;font-size:13px;color:var(--dim);font-weight:600;margin-bottom:var(--sp1)}
 #wfObs{display:grid;gap:var(--sp1);margin:var(--sp2) 0 var(--sp3);max-width:720px}
 #wfObs .wfObsL{font-size:13px;color:var(--dim);font-weight:600}
@@ -313,6 +320,22 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     const role = ROLE(x.m), name = x.m === 'org' ? '' : x.who;
     return [x.org || 'Organization', [role, name, x.evName].filter(Boolean).join(' \u00b7 ')];
   };
+  // Delete an organization for everyone (the X on a host row). Same confirmation as before.
+  function endOrg(x, redraw) {
+    const name = x.org || 'the organization';
+    const here = !gone && KEY && (x.k === KEY || (x.org && x.org === orgName));
+    const onGate = !!document.getElementById('wfGate');
+    const doIt = async () => {
+      try {
+        await rpc('wf_end_room', { p_key: x.k });
+        keys().filter(y => y.k === x.k || (x.org && y.org === x.org)).forEach(y => dropKey(y.k));
+        if (here) { gone = true; clearTimeout(timer); gate('closed') } else { redraw(); onGate ? null : toast(name + ' was deleted') }
+      } catch (e) { onGate ? alert(e.message) : toast(e.message) }
+    };
+    const msg = 'This deletes ' + name + ' with all its events, people, codes and scores, for everyone, for good. Download the CSV on Results first if you want a record.';
+    typeof window.ask === 'function' && !onGate ? window.ask('Delete this organization?', msg, '', doIt, false) : (confirm('Delete this organization? ' + msg) && doIt());
+  }
+
   function keyList(onPick) {
     const list = keys();
     if (!list.length) return null;
@@ -322,7 +345,10 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
         const [a, b] = keyLine(x), cur = KEY && x.k === KEY && !gone;
         const go = el('button', { type: 'button', class: 'go', 'aria-current': cur ? 'true' : false, title: cur ? 'You are using this one' : 'Switch to this', on: { click: () => { if (!cur) onPick(x) } } },
           el('b', { text: a }), el('small', { text: b }));
-        const rm = el('button', { type: 'button', class: 'rm', title: 'Remove from this device', 'aria-label': 'Remove ' + a + ' from this device', on: { click: () => {
+        const host = x.m === 'org';
+        const rm = el('button', { type: 'button', class: host ? 'rm del' : 'rm', title: host ? 'Delete this organization' : 'Remove from this device',
+          'aria-label': host ? 'Delete ' + a : 'Remove ' + a + ' from this device', on: { click: () => {
+          if (host) return endOrg(x, () => { draw(); if (!keys().length) ul.closest('.box,#wfMine')?.remove() });
           const msg = x.m === 'org' ? 'You will need the organization name and password to get back in.' : 'You will need the code again to get back in.';
           const doIt = () => { dropKey(x.k); if (cur) location.reload(); else { draw(); if (!keys().length) ul.closest('.box,#wfMine')?.remove() } };
           typeof window.ask === 'function' && !document.getElementById('wfGate') ? window.ask('Remove from this device?', msg, '', doIt, false) : (confirm('Remove from this device? ' + msg) && doIt());
@@ -353,7 +379,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       try { await joinCode(inp.value) } catch (x) { err.textContent = x.message; go.disabled = false }
     } } },
       el('h2', { text: 'Join with your code' }),
-      el('p', { class: 'hint', text: 'Judges, staff and contestants: the organizer sends you a code on Discord.' }),
+      el('p', { class: 'hint', text: 'Judges, crew and contestants: the host sends you a code on Discord.' }),
       el('label', { for: 'wfCode', text: 'Access code' }),
       el('div', { class: 'row' }, inp, go), err);
   }
@@ -365,7 +391,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     const hint = el('p', { class: 'hint' });
     const err = el('p', { class: 'err', role: 'alert' });
     const go = el('button', { type: 'submit', class: 'wfPri' });
-    const seg = el('div', { class: 'wfSeg', role: 'group', 'aria-label': 'Organizers' });
+    const seg = el('div', { class: 'wfSeg', role: 'group', 'aria-label': 'Hosts' });
     const opts = [['new', 'Start an organization'], ['in', 'Sign in']].map(([v, t]) => el('button', { type: 'button', 'aria-pressed': 'false', text: t, on: { click: () => set(v) } }));
     seg.append(...opts);
     function set(v) {
@@ -374,7 +400,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       go.textContent = v === 'new' ? 'Create' : 'Sign in';
       pw.querySelector('input').setAttribute('autocomplete', v === 'new' ? 'new-password' : 'current-password');
       hint.textContent = v === 'new'
-        ? 'You become its main organizer. Use at least 8 characters, and keep the password safe: it can\u2019t be recovered, and anyone who has it is an organizer.'
+        ? 'You become its host. Use at least 8 characters, and keep the password safe: it can\u2019t be recovered, and anyone who has it is a host.'
         : 'Use the organization name and password you chose when you started it.';
     }
     set('new');
@@ -386,7 +412,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
         useKey(r.key, 'org');
       } catch (x) { err.textContent = x.message; go.disabled = false }
     } } },
-      el('h2', { text: 'Organizers' }), seg,
+      el('h2', { text: 'Hosts' }), seg,
       el('label', { for: 'wfOrg', text: 'Organization name' }), name,
       el('label', { for: 'wfPw', text: 'Password' }), pw, hint,
       el('div', { class: 'row' }, go), err);
@@ -395,15 +421,22 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
   function gate(kind, detail) {
     addCss();
     document.getElementById('wfGate')?.remove();
+    const w = kind === 'lost' && detail || {}, org = w.org || 'the organization';
+    const role = ROLE(w.m), whoEv = [w.who, w.evName && 'in ' + w.evName].filter(Boolean).join(' ');
     const head = {
       start: ['Tenno Runway', 'Run Warframe fashion contests: events, categories, judges and the presentation queue. No accounts needed.'],
-      lost: ['That access no longer works', 'The organizer removed this code, or the organization was deleted after ' + TTL_DAYS + ' days without changes. Ask the organizer for a new code.'],
+      lost: w.m === 'org'
+        ? ['Organization deleted', 'A host deleted ' + org + ', or it was removed after ' + TTL_DAYS + ' days without changes. Start a new one below.']
+        : w.m ? ['Your role was removed', 'The host of ' + org + ' removed your ' + role.toLowerCase() + ' role' + (whoEv ? ' (' + whoEv + ')' : '') + ', or made you a new code. This code no longer works. If that\u2019s a mistake, ask the host for a new code.']
+        : ['That access no longer works', 'The host removed this code, or the organization was deleted after ' + TTL_DAYS + ' days without changes. Ask the host for a new code.'],
+      changed: ['Your role changed', 'The host changed your role' + (detail && ROLE(detail.from) && ROLE(detail.to) ? ' from ' + ROLE(detail.from) + ' to ' + ROLE(detail.to) : '') + '.'],
       closed: ['Organization deleted', 'Everything in it was deleted. Thanks for running the show!'],
       error: ['Can\u2019t open this', detail || 'Something went wrong.'],
       setup: ['Almost ready', 'This copy of the app isn\u2019t connected to a database yet.']
     }[kind];
     let body;
-    if (kind === 'setup') body = [el('div', { class: 'box' }, el('p', { text: 'Open config.js and paste your Supabase project URL and publishable key, then reload.' }), el('code', { text: "window.TENNO_RUNWAY_CONFIG = { url: 'https://\u2026.supabase.co', key: 'sb_publishable_\u2026' };" }))];
+    if (kind === 'changed') body = [el('div', { class: 'row' }, el('button', { type: 'button', class: 'wfPri', text: 'Continue', on: { click: () => useKey(KEY, detail.to) } }))];
+    else if (kind === 'setup') body = [el('div', { class: 'box' }, el('p', { text: 'Open config.js and paste your Supabase project URL and publishable key, then reload.' }), el('code', { text: "window.TENNO_RUNWAY_CONFIG = { url: 'https://\u2026.supabase.co', key: 'sb_publishable_\u2026' };" }))];
     else {
       const list = keyList(x => useKey(x.k, x.m));
       body = [list && el('div', { class: 'box' }, el('h2', { text: 'On this device' }), list), joinBox(), orgBox()];
@@ -411,8 +444,9 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     const back = KEY && !gone && kind === 'start' ? el('button', { type: 'button', class: 'back', text: 'Back to the app', on: { click: () => g.remove() } }) : null;
     const g = el('div', { id: 'wfGate', role: 'dialog', 'aria-modal': 'true', 'aria-label': head[0] },
       el('div', { class: 'in' }, back, el('h1', { text: head[0] }), el('p', { text: head[1] }), body));
+    if (back) g.addEventListener('keydown', e => { if (e.key === 'Escape') g.remove() });
     document.body.append(g);
-    if (!keys().length) g.querySelector('#wfCode')?.focus();
+    if (!keys().length) g.querySelector('#wfCode')?.focus(); else (back || g.querySelector('.go,button'))?.focus();
   }
 
   // ---------- inside the app: the keys on this device sit at the top of My role
@@ -422,21 +456,10 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     if (!sec || !form || document.getElementById('wfMine')) return;
     addCss();
     const box = el('div', { id: 'wfMine' });
-    const end = el('button', { type: 'button', class: 'end', text: 'Delete this organization' });
     const draw = () => {
       const list = keyList(x => useKey(x.k, x.m));
-      box.replaceChildren(el('span', { class: 'lbl', text: 'On this device' }), list || el('span', {}),
-        el('div', { class: 'row' }, el('button', { type: 'button', text: 'Start page', title: 'Start or sign in to another organization', on: { click: () => gate('start') } }), end));
-      end.hidden = !(me && me.m === 'org');
+      box.replaceChildren(el('span', { class: 'lbl', text: 'On this device' }), list || el('span', {}));
     };
-    end.addEventListener('click', () => {
-      const doIt = async () => {
-        try { await rpc('wf_end_room', { p_key: KEY }); gone = true; clearTimeout(timer); keys().filter(x => x.org === orgName).forEach(x => dropKey(x.k)); dropKey(KEY); gate('closed') }
-        catch (e) { toast(e.message) }
-      };
-      const msg = 'This deletes ' + (orgName || 'the organization') + ' with all its events, people, codes and scores, for everyone, for good. Download the CSV on Results first if you want a record.';
-      typeof window.ask === 'function' ? window.ask('Delete this organization?', msg, '', doIt, false) : (confirm(msg) && doIt());
-    });
     sec.prepend(box);
     form.before(el('label', { id: 'wfAddL', for: 'codeIn', text: 'Got another code? Add it here' }));
     // The app's code box asks the server instead of looking codes up on this screen.
@@ -455,7 +478,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
   let obsShow = () => {};
   function addObs() {
     const slot = document.getElementById('wfObs');
-    if (!slot || !me || me.m !== 'org') { slot && slot.append(el('p', { class: 'muted', text: 'Ask an organizer for the overlay link.' })); return }
+    if (!slot || !me || me.m !== 'org') { slot && slot.append(el('p', { class: 'muted', text: 'Ask the host for the overlay link.' })); return }
     let vk = '';
     const inp = el('input', { readonly: true, 'aria-label': 'Overlay link for OBS', on: { focus: e => e.target.select() } });
     const link = () => { const ev = document.getElementById('evpick')?.value || ''; return location.origin + location.pathname + '?view=' + vk + (ev ? '&ev=' + encodeURIComponent(ev) : '') + '#overlay-clear' };
@@ -474,11 +497,22 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     rpc('wf_view_key', { p_key: KEY, p_new: false }).then(r => { vk = r.key; show() }, e => { inp.value = e.message });
   }
 
+  // The Tenno Runway name in the top bar opens the start page (join with another code, switch or start an organization).
+  function addBrand() {
+    const b = document.querySelector('header .brand');
+    if (!b || b.dataset.wf) return;
+    b.dataset.wf = '1';
+    Object.assign(b, { tabIndex: 0, title: 'Start page' }); b.setAttribute('role', 'link');
+    const open = () => gate('start');
+    b.addEventListener('click', open);
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } });
+  }
+
   function boot() {
     document.body.classList.add('hosted');
     if (!configured) return gate('setup');
     if (!KEY) return gate('start');
-    if (!VIEW) { addMine(); addObs() }
+    if (!VIEW) { addMine(); addObs(); addBrand() }
     loop();
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', boot) : boot();
