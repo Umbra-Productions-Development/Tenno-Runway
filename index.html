@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="config.js"></script>
 <script src="store.js"></script>
-<title>Fashion contest wardrobe</title>
-<meta name="claude:search" content="One app to run a Warframe fashion contest in a clan dojo. Organizers set up an event with participants, judges and crew by in-game name, add themed categories from a preset menu in free-items-only or paid-allowed versions, optionally as showcase rounds that also judge poses and emotes, set prizes for the top places, with approved cosmetics, check builds, then run the show: a running order with three calls before a no-show, a presentation timer, dojo check-in, judges scoring from a phone score pad, a Results page with tie-breaks, locks, final results and CSV export, a who's-where board of dojo areas, an audience view, a green-screen stream overlay and copyable Discord updates. Dark teal console look with gold and cyan accents.">
+<title>Tenno Runway</title>
+<meta name="claude:search" content="Tenno Runway: one app to run a Warframe fashion contest in a clan dojo. Organizers set up an event with participants, judges and crew by in-game name, add themed categories from a preset menu in free-items-only or paid-allowed versions, optionally as showcase rounds that also judge poses and emotes, set prizes for the top places, with approved cosmetics, check builds, then run the show: a running order with three calls before a no-show, a presentation timer, dojo check-in, judges scoring from a phone score pad, a Results page with tie-breaks, locks, final results and CSV export, a who's-where board of dojo areas, an audience view, a green-screen stream overlay and copyable Discord updates. Dark teal console look with gold and cyan accents.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -206,6 +206,9 @@ body[data-v=board] .who{font-size:clamp(48px,9vw,110px)}
 window.ri=function(k){var L={p:'Contestant',j:'Judge',c:'Crew',o:'Organizer'};k=(k||'').charAt(0);if(k==='m')k='o';if(!L[k])return '';return '<i class="ri ri-'+k+'" role="img" aria-label="'+L[k]+'" title="'+L[k]+'"></i>'};
 window.rim=function(m){m=m||'';return ri(m==='org'?'o':m.startsWith('j-')?'j':m.startsWith('c-')?'c':'p')};</script>
 <style id="au">
+/* contestant entry list on My role */
+.card ul.ctl{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp2)}
+.card ul.ctl li{display:flex;justify-content:space-between;gap:var(--sp3);flex-wrap:wrap}
 /* AUDIT (A1): Audit page, sign-up source icons. Tokens only. */
 body[data-v=audit] [data-view~=audit]{display:grid}
 nav a[data-nav="audit"][href]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
@@ -236,7 +239,7 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
 </head>
 <body data-v="setup">
 <header>
-  <span class="brand">Fashion contest wardrobe</span>
+  <span class="brand">Tenno Runway</span>
   <label class="evp">Event <select id="evpick" aria-label="Event"></select></label>
   <span class="newwrap">
     <button type="button" id="newEvBtn" class="pri">+ New event</button>
@@ -344,7 +347,7 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
           <h3>Judges</h3>
           <form id="addj"><div class="row" style="margin-top:8px"><input id="jign" placeholder="In-game name" autocomplete="off" aria-label="Judge in-game name"><button class="pri">Add</button></div></form>
           <div id="jlist" style="margin-top:10px;display:grid;gap:10px"></div>
-          <p class="muted" id="nojudges">No judges yet. Each judge scores from Judge scoring on their own device; send them the event link (link icon at the top) and their access code.</p>
+          <p class="muted" id="nojudges">No judges yet. Each judge scores from Judge scoring on their own device; send them their access code. They type it on the first page of this site.</p>
     </section>
     <section>
           <h3>Crew</h3>
@@ -470,7 +473,7 @@ svg.aui{width:16px;height:16px;flex:none;color:var(--dim);margin-top:3px}
 <div class="wrap" data-view="role">
   <div class="phead"><h1>My role</h1><p class="muted">Enter the access code the organizer sent you on Discord.</p></div>
   <section style="display:block">
-    <form id="codeF" class="row" style="max-width:440px"><input id="codeIn" placeholder="Access code, like K7M2QX" autocomplete="off" aria-label="Access code" style="flex:1 1 200px;text-transform:uppercase;letter-spacing:.08em"><button class="pri">Enter</button></form>
+    <form id="codeF" class="row" style="max-width:440px"><input id="codeIn" placeholder="Access code, like JDG-7K2M-Q9XR" autocomplete="off" aria-label="Access code" style="flex:1 1 200px;text-transform:uppercase;letter-spacing:.08em"><button class="pri">Enter</button></form>
     <div id="roleWho" class="row" style="margin-top:10px"></div>
     <div id="roleAlt" style="margin-top:12px"><label for="roleMe" style="max-width:360px">No code yet? Pick your name</label><select id="roleMe" style="max-width:360px"></select></div>
     <div id="roleBody" style="margin-top:14px;display:grid;gap:12px"></div>
@@ -709,6 +712,9 @@ const ignKey=s=>String(s).trim().toLowerCase();
 
 let readyM={},myRole='',costs={},cats=[],events=[],people=[],runs=[],scores={},selCat=null,selEv=null,db=null,last=null,me='',stTab='',beeped=false,actx=null,runUndo=[],pendRun=null;
 try{me=localStorage.getItem('fcw-judge')||'';myRole=localStorage.getItem('fcw-role')||''}catch(e){}
+const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+// judges, staff and contestants belong to one event
+const myEvId=()=>{const m=myRole||'';if(m.startsWith('j-')||m.startsWith('p-'))return people.find(x=>x.id===m.slice(2))?.ev||'';if(m.startsWith('c-'))return runs.find(r=>(r.crew||[]).some(c=>'c-'+c.id===m))?.id||'';return ''};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function status(t){$('status').textContent=t}
 async function put(path,obj){if(!db)return;try{await db.doc(path).set(obj)}catch(e){status('Could not save: '+(e.message||e))}}
@@ -726,7 +732,7 @@ const srcIco=s=>SRCI[s]?`<span class="srci" role="img" aria-label="${esc(s)}" ti
 const AUK=[['all','All'],['score','Scores'],['people','People'],['show','Show'],['access','Access'],['settings','Settings']];
 const AUI={score:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',show:'<path d="m7 4 13 8-13 8Z"/>',access:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',settings:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'};
 const auIco=t=>`<svg class="aui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AUI[t]||''}</svg>`;
-const auWho=()=>{const m=myRole||'';if(m==='org')return{m,n:'Organizer'};if(m.startsWith('j-')){const p=people.find(x=>x.id===m.slice(2));return{m,n:p?.ign||'A judge'}}
+const auWho=()=>{const m=myRole||'';if(m==='org')return{m,n:'Organizer'};if(m.startsWith('p-')){const p=people.find(x=>x.id===m.slice(2));return{m,n:p?.ign||'A contestant'}}if(m.startsWith('j-')){const p=people.find(x=>x.id===m.slice(2));return{m,n:p?.ign||'A judge'}}
   if(m.startsWith('c-')){const c=(RS?.crew||runs.find(r=>r.id===selEv)?.crew||[]).find(x=>'c-'+x.id===m);return{m,n:c?.ign||'Crew'}}return{m:'',n:'No access code'}};
 const pName=id=>people.find(x=>x.id===id)?.ign||'someone';
 const kName=k=>{const[p,c]=String(k).split('|');return[pName(p),catName(c)||'a category']};
@@ -926,52 +932,58 @@ function setRdy(key,m,on){const id=rdId(key,m);if(on){readyM[id]=1;put('ready/'+
 function readyPanel(g){const ms=members(),n=ms.filter(x=>isRdy(g.key,x.m)).length,all=n===ms.length;
   if(!g.open)return `<div class="rdy" data-host><span class="lbl">Ready check · ${esc(g.label)}</span><span class="muted">Manual mode: everyone on the team says ready before this step.</span><div class="row"><button type="button" class="pri" id="rdyAsk">Ask everyone: ready?</button><button type="button" id="rdySkip">Skip, go now</button></div></div>`;
   return `<div class="rdy" data-host><span class="lbl">Ready check · ${esc(g.label)}</span><span>${n} of ${ms.length} ready. They tap "I'm ready" under My role; click a name to mark someone yourself.</span><div class="chips">${ms.map(x=>`<button type="button" class="chip${isRdy(g.key,x.m)?' ok':''}" data-rdyme="${esc(x.m)}" aria-pressed="${isRdy(g.key,x.m)}" title="${esc(x.role)}">${rim(x.m)}${esc(x.ign)}</button>`).join('')}</div><div class="row"><button type="button" class="pri" id="rdyGo"${all?'':' disabled'}>Go</button>${all?'':'<button type="button" id="rdySkip">Go anyway</button>'}</div></div>`}
-const CODE_A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',mkCode=()=>Array.from({length:6},()=>CODE_A[Math.floor(Math.random()*CODE_A.length)]).join('');
-function codeList(){const e=curEv();return[{m:'org',ign:'Main organizer',role:'Organizer',code:e?.orgCode},...judges().map(j=>({m:'j-'+j.id,ign:j.ign,role:'Judge',code:j.code})),...(RS.crew||[]).map(c=>({m:'c-'+c.id,ign:c.ign,role:c.role||'Crew',code:c.code}))]}
-function makeCodes(){const e=curEv();if(!e)return;const used=new Set([...events.map(x=>x.orgCode),...people.map(x=>x.code),...runs.flatMap(r=>(r.crew||[]).map(c=>c.code))].filter(Boolean));const nc=()=>{let c;do c=mkCode();while(used.has(c));used.add(c);return c};
-  if(!e.orgCode){e.orgCode=nc();save('events',e)}judges().forEach(j=>{if(!j.code){j.code=nc();save('people',j)}});
-  if((RS.crew||[]).some(c=>!c.code))runAct(()=>{RS.crew=RS.crew.map(c=>c.code?c:{...c,code:nc()})},'',true);render();toast('Access codes ready. Copy them for Discord.')}
-function findCode(v){for(const e of events)if(e.orgCode===v)return{ev:e.id,m:'org',ign:'Main organizer'};for(const p of people)if(p.role==='j'&&p.code===v)return{ev:p.ev,m:'j-'+p.id,ign:p.ign};for(const r of runs)for(const c of r.crew||[])if(c.code===v)return{ev:r.id,m:'c-'+c.id,ign:c.ign};return null}
+// Access codes: role prefix (a label only) + 8 random characters from a 32-letter alphabet (40 bits, crypto random). Shown as JDG-7K2M-Q9XR.
+const CODE_A='0123456789ABCDEFGHJKMNPQRSTVWXYZ',CODE_P={org:'ORG',j:'JDG',p:'CNT',c:'STF'},mkCode=k=>{const b=new Uint8Array(8);crypto.getRandomValues(b);return(CODE_P[k]||'')+Array.from(b,x=>CODE_A[x&31]).join('')},normCode=v=>{v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return v.length===11?v.slice(0,3)+v.slice(3).replace(/O/g,'0').replace(/[IL]/g,'1'):v},codeOk=c=>typeof c==='string'&&c.length===11,fmtCode=c=>codeOk(c)?c.slice(0,3)+'-'+c.slice(3,7)+'-'+c.slice(7):(c||'');
+function codeList(){const e=curEv();return[...(window.claude?.hosted?[]:[{m:'org',ign:'Main organizer',role:'Organizer',code:e?.orgCode}]),...judges().map(j=>({m:'j-'+j.id,ign:j.ign,role:'Judge',code:j.code})),...(RS.crew||[]).map(c=>({m:'c-'+c.id,ign:c.ign,role:c.role||'Crew',code:c.code})),...evPeople('p').map(p=>({m:'p-'+p.id,ign:p.ign,role:'Contestant',code:p.code}))]}
+function makeCodes(){const e=curEv();if(!e)return;const used=new Set([...events.map(x=>x.orgCode),...people.map(x=>x.code),...runs.flatMap(r=>(r.crew||[]).map(c=>c.code))].filter(Boolean));const nc=k=>{let c;do c=mkCode(k);while(used.has(c));used.add(c);return c};
+  if(!codeOk(e.orgCode)){e.orgCode=nc('org');save('events',e)}judges().forEach(j=>{if(!codeOk(j.code)){j.code=nc('j');save('people',j)}});evPeople('p').forEach(p=>{if(!codeOk(p.code)){p.code=nc('p');save('people',p)}});
+  if((RS.crew||[]).some(c=>!codeOk(c.code)))runAct(()=>{RS.crew=RS.crew.map(c=>codeOk(c.code)?c:{...c,code:nc('c')})},'',true);render();toast('Access codes ready. Copy them for Discord.')}
+function findCode(v){v=normCode(v);const eq=c=>!!c&&normCode(c)===v;for(const e of events)if(eq(e.orgCode))return{ev:e.id,m:'org',ign:'Main organizer'};for(const p of people)if(eq(p.code))return{ev:p.ev,m:(p.role==='j'?'j-':'p-')+p.id,ign:p.ign};for(const r of runs)for(const c of r.crew||[])if(eq(c.code))return{ev:r.id,m:'c-'+c.id,ign:c.ign};return null}
 function setRoleTo(m){myRole=m;try{localStorage.setItem('fcw-role',m)}catch(err){}if(m.startsWith('j-')){me=m.slice(2);try{localStorage.setItem('fcw-judge',me)}catch(err){}}render()}
-function codesText(){const e=curEv();return[`**${e?.name||'Fashion contest'}** · access codes`,'Open '+location.href.split('#')[0]+' then go to **My role** and enter your code. Send each person only their own code.','',...codeList().filter(x=>x.code).map(x=>`${x.ign} (${x.role}): \`${x.code}\``)].join('\n')}
+function codesText(){const e=curEv();return[`**${e?.name||'Fashion contest'}** · access codes`,'Open '+location.href.split('#')[0]+' and type your code on the first page. Send each person only their own code.','',...codeList().filter(x=>codeOk(x.code)).map(x=>`${x.ign} (${x.role}): \`${fmtCode(x.code)}\``)].join('\n')}
 // ---- page access per role: event.perms={j:{view:'edit'|'view'|'none'},c:{...}}, on when event.lock. Convenience, not security.
 const PAGES=[['setup','Event'],['people','People'],['cats','Categories'],['check','Build check'],['run','Run the show'],['judge','Judge scoring'],['results','Results'],['stream','Stream overlay and setup']];
 // Crew presets: each comes with its job text and its own page access (event.perms keys cam, que, ush; other crew = c)
 const CREWP={cam:{role:'Camera',where:'Runway hall',why:'Fly the dojo camera in decorate mode and keep the presenter in frame. Run the show tells you who is on stage and who is next.'},
  que:{role:'Queue helper',where:'Waiting room',why:'Keep the next presenters lined up in the waiting room and send each one to the runway when they are called.'},
  ush:{role:'Usher',where:'Dojo entrance',why:'Greet people as they arrive, mark them Here on People, and show contestants and guests where to stand.'}};
-const RK={j:'Judges',cam:'Camera',que:'Queue helper',ush:'Usher',c:'Other crew'};
+const RK={p:'Contestants',j:'Judges',cam:'Camera',que:'Queue helper',ush:'Usher',c:'Other crew'};
 const crewKind=m=>m?.kind||(/cam/i.test(m?.role||'')?'cam':/queue/i.test(m?.role||'')?'que':/usher/i.test(m?.role||'')?'ush':'c');
 const PERM0={j:{setup:'view',people:'view',cats:'view',check:'none',run:'none',judge:'edit',results:'view',stream:'none'},
  cam:{setup:'view',people:'none',cats:'none',check:'none',run:'view',judge:'none',results:'none',stream:'view'},
  que:{setup:'view',people:'view',cats:'none',check:'none',run:'view',judge:'none',results:'none',stream:'none'},
  ush:{setup:'view',people:'edit',cats:'none',check:'none',run:'view',judge:'none',results:'none',stream:'none'},
- c:{setup:'view',people:'view',cats:'view',check:'none',run:'view',judge:'none',results:'view',stream:'view'}};
-const roleKind=()=>myRole==='org'?'org':myRole.startsWith('j-')?'j':myRole.startsWith('c-')?crewKind((RS?.crew||[]).find(x=>'c-'+x.id===myRole)):'';
+ c:{setup:'view',people:'view',cats:'view',check:'none',run:'view',judge:'none',results:'view',stream:'view'},
+ p:{setup:'none',people:'none',cats:'view',check:'none',run:'none',judge:'none',results:'none',stream:'none'}};
+const roleKind=()=>myRole==='org'?'org':myRole.startsWith('j-')?'j':myRole.startsWith('p-')?'p':myRole.startsWith('c-')?crewKind((RS?.crew||[]).find(x=>'c-'+x.id===myRole)):'';
 const roleHome=()=>{const k=roleKind();return k==='j'&&perm('judge')!=='none'?'judge':k&&k!=='org'?'role':'setup'};
 // Judges and crew always get their role's pages (menu shows only those). event.lock = visitors without a code see only My role and the Audience screen.
-function perm(v){const e=curEv();if(['role','board','overlay-clear'].includes(v))return 'edit';const k=roleKind();if(k==='org')return 'edit';if(!k)return e?.lock?'none':'edit';if(!e)return 'edit';const pv=v==='overlay'?'stream':v;return e.perms?.[k]?.[pv]||PERM0[k]?.[pv]||'none'}
+function perm(v){const e=curEv();if(['role','board','overlay-clear'].includes(v))return 'edit';const k=roleKind();if(k==='org')return 'edit';if(!k)return e?.lock||window.claude?.hosted?'none':'edit';if(!e)return 'edit';const pv=v==='overlay'?'stream':v;return e.perms?.[k]?.[pv]||PERM0[k]?.[pv]||'none'}
 function applyPerms(){const v=document.body.dataset.v,k=roleKind();document.querySelectorAll('nav a[data-nav]').forEach(a=>{a.hidden=perm(a.dataset.nav)==='none'});
   document.querySelectorAll('nav span.g').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.matches('span.g')){if(!n.hidden)any=true;n=n.nextElementSibling}g.hidden=!any});
   document.body.classList.toggle('rolelim',!!k&&k!=='org');
   if(perm(v)==='none'&&v!=='role'){const h=perm(roleHome())==='none'?'role':roleHome();try{history.replaceState(null,'','#'+h)}catch(err){}route(h);return}
   document.body.classList.toggle('ro',perm(v)==='view');const rb=$('roBar');if(rb&&rb.parentElement!==document.querySelector(`main [data-view~="${v}"]`)?.parentElement){const w=document.querySelector(`main .wrap[data-view~="${v}"]`);if(w)w.prepend(rb)}}
-function permTable(){const e=curEv(),lk=!!e?.lock,K=['j','cam','que','ush','c'];return `<div class="card"><span class="lbl">What each role sees</span><span class="muted">On their own device, judges and crew get only these pages in the menu once they enter their code or pick their name. You, the main organizer, always see everything.</span><div class="scroll"><table class="stack ptab"><thead><tr><th>Page</th>${K.map(k=>`<th>${RK[k]}</th>`).join('')}</tr></thead><tbody>${PAGES.map(([v,n])=>`<tr><td>${n}</td>${K.map(k=>`<td><select data-perm="${k}|${v}" aria-label="${n} for ${RK[k]}">${[['edit','Can change'],['view','View only'],['none','Hidden']].map(([o,l])=>`<option value="${o}"${(e?.perms?.[k]?.[v]||PERM0[k][v])===o?' selected':''}>${l}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}</tbody></table></div><label class="ck"><input type="checkbox" id="permLock"${lk?' checked':''}>Visitors without a code see only My role and the Audience screen</label>${lk?`<span class="muted">Your own code: <code>${esc(e.orgCode||'make codes first')}</code>. Keep it: you need it to get back in on another device.</span>`:''}</div>`}
+function permTable(){const e=curEv(),lk=!!e?.lock,K=['j','cam','que','ush','c','p'];return `<div class="card"><span class="lbl">What each role sees</span><span class="muted">On their own device, judges and crew get only these pages in the menu once they enter their code or pick their name. You, the main organizer, always see everything.</span><div class="scroll"><table class="stack ptab"><thead><tr><th>Page</th>${K.map(k=>`<th>${RK[k]}</th>`).join('')}</tr></thead><tbody>${PAGES.map(([v,n])=>`<tr><td>${n}</td>${K.map(k=>`<td><select data-perm="${k}|${v}" aria-label="${n} for ${RK[k]}">${[['edit','Can change'],['view','View only'],['none','Hidden']].map(([o,l])=>`<option value="${o}"${(e?.perms?.[k]?.[v]||PERM0[k][v])===o?' selected':''}>${l}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}</tbody></table></div><label class="ck"><input type="checkbox" id="permLock"${lk?' checked':''}>Visitors without a code see only My role and the Audience screen</label>${lk?`<span class="muted">On another device, sign in with your organization name and password.</span>`:''}</div>`}
 function renderRole(){
   const ms=members(),prev=myRole;
   const cl=codeList(),anyCode=cl.some(x=>x.code);
-  const who=myRole&&(myRole==='org'?{ign:'Main organizer'}:ms.find(x=>x.m===myRole));$('roleWho').innerHTML=who?`<span>You are <b>${rim(myRole)}${esc(who.ign)}</b> on this device.</span><button type="button" id="roleOut">Not you? Switch</button>`:'';$('roleAlt').hidden=anyCode||!!who;$('codeF').hidden=!!who;
+  const meP=myRole.startsWith('p-')?people.find(x=>'p-'+x.id===myRole):null;const who=myRole&&(myRole==='org'?{ign:'Main organizer'}:meP?{ign:meP.ign}:ms.find(x=>x.m===myRole));$('roleWho').innerHTML=who?`<span>You are <b>${rim(myRole)}${esc(who.ign)}</b> on this device.</span><button type="button" id="roleOut">Not you? Switch</button>`:'';$('roleAlt').hidden=anyCode||!!who;$('codeF').hidden=!!who;
   $('roleMe').innerHTML='<option value="">Choose…</option>'+(curEv()?.orgCode?'':'<option value="org">Main organizer</option>')+ms.map(x=>`<option value="${esc(x.m)}">${esc(x.ign)} (${esc(x.role)})</option>`).join('');
   $('roleMe').value=[...$('roleMe').options].some(o=>o.value===prev)?prev:'';
   const B=$('roleBody');if(!curEv()){B.innerHTML='<p class="muted">Add an event first.</p>';return}
   const Z=RS.zones,c=RS.cur?slotOf(RS.cur):null,w=waiting(),og=openGate();
   const nowCard=`<div class="card"><span class="lbl">On stage</span><span class="n">${c?esc(c.p.ign):'Nobody yet'}</span><span class="muted">${c?esc(c.c?.name||'')+(RS.phase==='calling'?' · being called':' · presenting'):''}${w[0]?(c?' · next: ':'Next: ')+esc(slotOf(w[0]).p.ign):''}</span></div>`;
   if(!myRole){B.innerHTML='<p class="muted">Pick your name above to see your job and answer ready checks.</p>'+nowCard;return}
-  if(myRole==='org'){const g=gate();const codes=`<div class="card"><span class="lbl">Access codes for Discord</span><span class="muted">Each judge and crew member enters their code under My role, and it sets their role on that device. Codes help people find their role; they aren't passwords.</span><table class="stack"><thead><tr><th>Who</th><th>Code</th></tr></thead><tbody>${cl.map(x=>`<tr><td><b title="${esc(x.role)}">${rim(x.m)}${esc(x.ign)}</b></td><td><code>${esc(x.code||'not made yet')}</code></td></tr>`).join('')}</tbody></table><div class="row">${cl.some(x=>!x.code)?'<button type="button" class="pri" id="mkCodes">Make access codes</button>':''}${anyCode?'<button type="button" id="cpCodes">Copy codes for Discord</button>':''}</div></div>`;B.innerHTML=codes+permTable()+`<div class="card"><span class="lbl">Your job</span><span class="n">Main organizer</span><span class="muted">You start the show and move each step. In manual mode the app asks the team for ready before the first call and before each new category.</span><a class="go" href="#run">Open Run the show</a></div>${og?`<div class="card"><span class="lbl">Ready check open</span><span>${esc(og.label)}: ${ms.filter(x=>isRdy(og.key,x.m)).length} of ${ms.length} ready</span></div>`:g?`<div class="card"><span class="lbl">Next step needs a ready check</span><span>${esc(g.label)}</span></div>`:''}${nowCard}`;return}
+  if(myRole==='org'){const g=gate();const codes=`<div class="card"><span class="lbl">Access codes for Discord</span><span class="muted">Each judge, staff member and contestant enters their code under My role, and it sets their role on that device. The first letters show the role: JDG judge, STF staff, CNT contestant. On this site each code is that person's key, so send it only to them.</span><table class="stack"><thead><tr><th>Who</th><th>Code</th></tr></thead><tbody>${cl.map(x=>`<tr><td><b title="${esc(x.role)}">${rim(x.m)}${esc(x.ign)}</b></td><td><code>${codeOk(x.code)?esc(fmtCode(x.code)):'not made yet'}</code></td></tr>`).join('')}</tbody></table><div class="row">${cl.some(x=>!codeOk(x.code))?'<button type="button" class="pri" id="mkCodes">Make access codes</button>':''}${anyCode?'<button type="button" id="cpCodes">Copy codes for Discord</button>':''}</div></div>`;B.innerHTML=codes+permTable()+`<div class="card"><span class="lbl">Your job</span><span class="n">Main organizer</span><span class="muted">You start the show and move each step. In manual mode the app asks the team for ready before the first call and before each new category.</span><a class="go" href="#run">Open Run the show</a></div>${og?`<div class="card"><span class="lbl">Ready check open</span><span>${esc(og.label)}: ${ms.filter(x=>isRdy(og.key,x.m)).length} of ${ms.length} ready</span></div>`:g?`<div class="card"><span class="lbl">Next step needs a ready check</span><span>${esc(g.label)}</span></div>`:''}${nowCard}`;return}
+  if(myRole.startsWith('p-')){B.innerHTML=meP?contestantCards(meP)+nowCard:'<p class="muted">You are no longer in this event. Ask the organizer.</p>';return}
   const meM=ms.find(x=>x.m===myRole);if(!meM){B.innerHTML='<p class="muted">That person is no longer in this event. Pick again.</p>';return}
   const job=myRole.startsWith('j-')?`<div class="card"><span class="lbl">Your job</span><span class="n">${ri('j')}Judge</span><span class="muted">${RS.where?'Be at '+esc(RS.where)+'. ':''}Score each look as it's presented.</span><a class="go" href="#judge">Open Judge scoring</a></div>`:(()=>{const cm0=(RS.crew||[]).find(x=>'c-'+x.id===myRole)||{},P=CREWP[crewKind(cm0)]||{},cm={...cm0,where:cm0.where||P.where,why:cm0.why||P.why};return `<div class="card"><span class="lbl">Your job</span><span class="n">${ri('c')}${esc(cm.role||'Crew')}</span>${cm.where?`<span>Where: ${esc(cm.where)}</span>`:''}${cm.when?`<span>When: ${esc(cm.when)}</span>`:''}${cm.why?`<span class="muted">${esc(cm.why)}</span>`:''}${(g=>g?`<a class="go" href="${g[0]}">${g[1]}</a>`:'')({cam:['#run','Open Run the show'],que:['#run','Open Run the show'],ush:['#people','Open People to check people in']}[crewKind(cm)])}</div>`})();
   const rd=og?(isRdy(og.key,myRole)?`<div class="rdy"><span class="lbl">${esc(og.label)}</span><span class="n" style="color:var(--ok)">You're marked ready ✓</span><button type="button" data-rdyme="${esc(myRole)}">I'm not ready after all</button></div>`:`<div class="rdy"><span class="lbl">The organizer asks: ready?</span><span>${esc(og.label)}</span><button type="button" class="pri bigbtn" data-rdyme="${esc(myRole)}">I'm ready</button></div>`):'<p class="muted">No ready check right now. When the organizer asks, a big "I\'m ready" button shows up here.</p>';
   B.innerHTML=rd+job+nowCard}
+function contestantCards(p){const ks=order().filter(k=>slotOf(k).pid===p.id),w=waiting(),where=RS.where?' Go to '+esc(RS.where)+'.':'';
+  const line=k=>{const c=slotOf(k).c,st=RS.st?.[k],i=w.indexOf(k);const t=RS.cur===k?(RS.phase==='calling'?'<b style="color:var(--ok)">You are being called now.</b>'+where:'<b>You are on stage.</b>'):st==='done'?'Done. Thanks!':st==='out'?'Missed your turn.':i===0?'<b>You are next.</b>'+where:i>0?i+(i===1?' look':' looks')+' before you':'Waiting to be checked in';return `<li><span>${esc(c?.name||'Category')}</span><span class="muted">${t}</span></li>`};
+  return `<div class="card"><span class="lbl">Your entry</span><span class="n">${ri('p')}${esc(p.ign)}</span>${ks.length?`<ul class="ctl">${ks.map(line).join('')}</ul>`:'<span class="muted">You are not in a category yet. Ask the organizer.</span>'}${perm('cats')!=='none'?'<a class="go" href="#cats">See what each category allows</a>':''}</div>`}
 // ---- prizes: event.prizes=[{from,to,what,scope,split}], prizeNone. Only places 1-3, one each, are editable for now.
 const prizesOf=()=>curEv()?.prizes||[];
 function prizeFor(place,cid){const e=curEv();if(!e||e.prizeNone)return '';const want=cid?'cat':'';const p=prizesOf().find(x=>(x.scope||'')===want&&place>=x.from&&place<=x.to&&x.what);return p?p.what:''}
@@ -982,10 +994,11 @@ function render(){
   cats.sort((a,b)=>(a.created||0)-(b.created||0));
   events.sort((a,b)=>(b.created||0)-(a.created||0));
   if(selCat&&!curCat())selCat=null;if(!selCat&&cats[0])selCat=cats[0].id;
-  if(selEv&&!curEv())selEv=null;if(!selEv&&events[0])selEv=events[0].id;
+  if(selEv&&!curEv())selEv=null;if(!selEv&&events[0])selEv=(events.find(e=>e.id===lsGet('fcw-ev'))||events[0]).id;
+  {const mv=myEvId();if(mv&&mv!==selEv&&events.some(e=>e.id===mv)){selEv=mv;RS=null}}
   if(!RS||RS.id!==selEv||!pendRun){const r=R();if(!RS||RS.id!==selEv||(r.rev|0)>=(RS.rev|0))RS=r}
   $('nocats').hidden=!!cats.length;$('noevents').hidden=!!events.length;
-  $('evpick').innerHTML=events.length?events.map(e=>`<option value="${esc(e.id)}"${e.id===selEv?' selected':''}>${esc(e.name)}</option>`).join(''):'<option value="">No event yet</option>';
+  $('evpick').innerHTML=events.length?(myEvId()?events.filter(e=>e.id===selEv):events).map(e=>`<option value="${esc(e.id)}"${e.id===selEv?' selected':''}>${esc(e.name)}</option>`).join(''):'<option value="">No event yet</option>';
   $('cats').innerHTML=cats.map(c=>`<li><button type="button" data-id="${esc(c.id)}" class="${c.id===selCat?'on':''}"><span>${esc(c.name)}</span><small>${(c.items||[]).length}</small></button></li>`).join('');
   $('events').innerHTML=events.map(e=>`<li><button type="button" data-id="${esc(e.id)}" class="${e.id===selEv?'on':''}"><span>${esc(e.name)}</span><small>${esc(e.date||'')}${e.start?' '+esc(e.start):''}</small></button></li>`).join('');
   {const nf=$('newFrom'),nv=nf.value;nf.innerHTML='<option value="">A blank event</option>'+events.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');nf.value=events.some(e=>e.id===nv)?nv:'';$('newFromW').hidden=!events.length;$('newFromNote').hidden=!nf.value}
@@ -1185,7 +1198,7 @@ function csvText(){const ec=evCats(),js=judges(),q=v=>{v=String(v??'');return /[
   ec.forEach(c=>{const jf=judgesFor(c.id);ranked(c.id).forEach(x=>{const k=sk(x.pid,c.id);L.push([c.name,x.place,x.name,show(x.r),scoresOf(k).length+' of '+jf.length,...js.map(j=>jf.includes(j)?show(jScore(k,j.id)):''),prizeFor(x.place,c.id),(isLocked(c.id)?'Final':'Provisional')+(x.tie?', tie':'')].map(q).join(','))})});
   ranked('').forEach(x=>L.push(['Overall',x.place,x.name,show(x.r),'',...js.map(()=>''),prizeFor(x.place,''),(allLocked()?'Final':'Provisional')+(x.tie?', tie':'')].map(q).join(',')));
   return L.join('\r\n')}
-function backupText(){const pre=selEv+'__';return JSON.stringify({app:'Fashion contest wardrobe',kind:'event backup',version:1,savedAt:new Date().toISOString(),event:curEv(),categories:evCats(),people:people.filter(p=>p.ev===selEv),run:RS,scores:Object.fromEntries(Object.entries(scores).filter(([k])=>k.startsWith(pre))),costs},null,1)}
+function backupText(){const pre=selEv+'__';return JSON.stringify({app:'Tenno Runway',kind:'event backup',version:1,savedAt:new Date().toISOString(),event:curEv(),categories:evCats(),people:people.filter(p=>p.ev===selEv),run:RS,scores:Object.fromEntries(Object.entries(scores).filter(([k])=>k.startsWith(pre))),costs},null,1)}
 let DL;
 async function saveFile(name,data,label){if(!DL){copy(data,label+' copied: downloads aren\'t available here, so paste it into a file');return}
   try{await DL.save({filename:name,data});toast(label+' saved')}catch(err){if(err?.code==='declined')return;copy(data,label+' copied instead: the download didn\'t go through')}}
@@ -1269,7 +1282,7 @@ function route(to){const h=(typeof to==='string'?to:location.hash).replace(/^#/,
 addEventListener('hashchange',()=>route());
 // In-page links switch views here instead of letting the viewer open them as a new page.
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const h=a.getAttribute('href');if(location.hash!==h){try{history.replaceState(null,'',h)}catch(err){}if(location.hash!==h)location.hash=h}route(h)},true);
-$('evpick').addEventListener('change',e=>{selEv=e.target.value;RS=null;runUndo=[];render()});
+$('evpick').addEventListener('change',e=>{selEv=e.target.value;try{localStorage.setItem('fcw-ev',selEv)}catch(err){}RS=null;runUndo=[];render()});
 
 // ---- events (contest events)
 $('events').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b){selEv=b.dataset.id;RS=null;runUndo=[];render()}});
@@ -1371,7 +1384,7 @@ $('crewF').addEventListener('submit',e=>{e.preventDefault();const kd=$('cKind').
 $('roleMe').addEventListener('change',e=>setRoleTo(e.target.value));
 $('roleBody').addEventListener('change',ev=>{const t=ev.target,e=curEv();if(!e)return;if(t.id==='permLock'){if(t.checked&&!e.orgCode){t.checked=false;toast('Make access codes first, so you can get back in as the organizer');return}e.lock=t.checked;save('events',e);render();toast(e.lock?'Pages are now limited by role':'Everyone can open every page');return}
   if(t.dataset.perm){const[k,v]=t.dataset.perm.split('|');e.perms={...PERM0,...(e.perms||{})};e.perms[k]={...PERM0[k],...(e.perms[k]||{}),[v]:t.value};save('events',e);render()}});
-$('codeF').addEventListener('submit',e=>{e.preventDefault();const v=$('codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;const hit=findCode(v);if(!hit){toast("That code doesn't match anyone. Check it, or ask the organizer.");return}selEv=hit.ev;RS=null;$('codeIn').value='';setRoleTo(hit.m);toast('Welcome, '+hit.ign);if(hit.m.startsWith('j-')){try{history.replaceState(null,'','#judge')}catch(err){}route('judge')}});
+$('codeF').addEventListener('submit',e=>{e.preventDefault();const v=normCode($('codeIn').value);if(!v)return;const hit=findCode(v);if(!hit){toast("That code doesn't match anyone. Check it, or ask the organizer.");return}selEv=hit.ev;RS=null;try{localStorage.setItem('fcw-ev',selEv)}catch(err){}$('codeIn').value='';setRoleTo(hit.m);toast('Welcome, '+hit.ign);if(hit.m.startsWith('j-')){try{history.replaceState(null,'','#judge')}catch(err){}route('judge')}});
 $('jMe').addEventListener('change',e=>{const v=e.target.value;if(roleKind()==='org'){me=v;try{localStorage.setItem('fcw-judge',me)}catch(err){}renderJudge();return}setRoleTo(v?'j-'+v:'')});
 document.addEventListener('click',e=>{if(e.target.closest('[data-roleout]')){setRoleTo('');try{history.replaceState(null,'','#role')}catch(err){}route('role')}});
 $('sFinal').addEventListener('change',e=>runAct(()=>{RS.final=e.target.checked},e.target.checked?'The audience screen now shows the final results':'The audience screen is back to the live stage'));
@@ -1503,7 +1516,7 @@ const to=setTimeout(()=>{if(!db)status('Not saving: this view has no storage. Ch
   window.claude?.use?.('downloads')?.then(x=>{DL=x},()=>{});
   const d=await window.claude?.use?.('db');
   clearTimeout(to);
-  if(!d){status('Not saving: open the event from its link.');return}
+  if(!d){status('Not saving: open the app from its start page.');return}
   db=d;status('Saved automatically');
   const rows=s=>s.docs.map(x=>{const v=x.data();return{...v,id:v.id||x.id}});
   const err=w=>e=>status('Could not load '+w+': '+(e.message||e));

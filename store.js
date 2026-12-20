@@ -1,19 +1,21 @@
-/* Fashion contest wardrobe: hosted event store.
+/* Tenno Runway: hosted store.
    Stands in for the Claude artifact runtime (window.claude.use('db' | 'downloads')) so the same app page
-   runs on any static host. Data lives in Supabase, one "event space" per event link (?e=KEY).
-   No accounts: the event key in the link is the only way in. Screens poll every few seconds.
+   runs on any static host. Data lives in Supabase, one space per organization; an organization holds any number of events.
+   No accounts: organizers get in with their organization name + password, everyone else with an access code
+   (JDG-/STF-/CNT- plus 8 random characters). The key is kept on the device, never in the link. Screens poll every few seconds.
    The app itself is unchanged; only this file and config.js are added to the page. */
 (() => {
   'use strict';
   const CFG = window.WARDROBE_CONFIG || {};
   const POLL = 3000, POLL_HIDDEN = 15000, FULL_EVERY = 10; // full resync every 10th poll (~30 s)
-  const TTL_DAYS = 7;
+  const TTL_DAYS = 30;
   const configured = !!(CFG.url && CFG.key) && !/YOUR[-_]/i.test(CFG.url + CFG.key);
 
   // ---------- small helpers
   const LS = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v } catch (e) { return d } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} }
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} },
+    raw(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch (e) {} }
   };
   const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
   const el = (tag, attrs = {}, ...kids) => {
@@ -25,45 +27,68 @@
     kids.flat().forEach(c => c != null && n.append(c));
     return n;
   };
-  const fmtDay = iso => { try { return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) } catch (e) { return '' } };
-  const keyFrom = s => { s = (s || '').trim(); const m = s.match(/[?&#]e=([a-f0-9]{20,64})/i) || s.match(/^([a-f0-9]{20,64})$/i); return m ? m[1].toLowerCase() : '' };
-  const linkFor = k => location.origin + location.pathname + '?e=' + k;
+  const toast = t => typeof window.toast === 'function' ? window.toast(t) : alert(t);
+  const fmtDay = iso => { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) } catch (e) { return '' } };
+  // Codes: ignore case, spaces and dashes; O means 0 and I/L mean 1 after the 3-letter role label. Shown as JDG-7K2M-Q9XR.
+  const normCode = v => { v = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return v.length === 11 ? v.slice(0, 3) + v.slice(3).replace(/O/g, '0').replace(/[IL]/g, '1') : v };
+  const fmtCode = c => c && c.length === 11 ? c.slice(0, 3) + '-' + c.slice(3, 7) + '-' + c.slice(7) : c;
+  const ROLE = m => m === 'org' ? 'Organizer' : /^j-/.test(m) ? 'Judge' : /^c-/.test(m) ? 'Staff' : /^p-/.test(m) ? 'Contestant' : '';
+  const homeOf = m => m === 'org' ? 'setup' : /^j-/.test(m) ? 'judge' : 'role';
 
-  const room = keyFrom(location.search);
-  const owners = () => LS.get('wf-owner', {});
-  const recent = () => LS.get('wf-recent', []);
-  function remember(k, patch) {
-    const list = recent().filter(x => x.k !== k);
-    const old = recent().find(x => x.k === k) || { k, at: Date.now() };
-    list.unshift({ ...old, ...patch, seen: Date.now() });
-    LS.set('wf-recent', list.slice(0, 8));
+  // ---------- keys on this device: [{k, m, ev, org, who, ev_name, at}], one active
+  const keys = () => LS.get('wf-keys', []);
+  const setKeys = l => LS.set('wf-keys', l.slice(0, 20));
+  const activeK = () => LS.get('wf-active', '');
+  function upsert(entry) { const l = keys().filter(x => x.k !== entry.k); const old = keys().find(x => x.k === entry.k) || {}; l.unshift({ ...old, ...entry, at: Date.now() }); setKeys(l) }
+  function dropKey(k) { setKeys(keys().filter(x => x.k !== k)); if (activeK() === k) LS.set('wf-active', '') }
+
+  // Earlier versions kept an organizer secret per event link: those become organizer keys here.
+  (() => {
+    const old = LS.get('wf-owner', null);
+    if (old) { Object.values(old).forEach(o => o && !keys().some(x => x.k === o) && upsert({ k: o, m: 'org', org: '' })); LS.raw('wf-owner', null); LS.raw('wf-recent', null) }
+    if (/[?&]e=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash) } catch (e) {} }
+  })();
+
+  const me = keys().find(x => x.k === activeK()) || null;
+  const KEY = me ? me.k : '';
+  // Tell the app who this device is before it starts (it reads these once at load).
+  if (me) {
+    LS.raw('fcw-role', me.m || '');
+    if (/^j-/.test(me.m)) LS.raw('fcw-judge', me.m.slice(2));
+    if (me.ev) LS.raw('fcw-ev', me.ev);
   }
-  function forget(k) { LS.set('wf-recent', recent().filter(x => x.k !== k)); const o = owners(); delete o[k]; LS.set('wf-owner', o) }
 
   // ---------- Supabase calls (plain fetch, no library)
+  const MSG = {
+    bad_key: 'That code doesn\u2019t work. Check it, or ask the organizer for a new one.',
+    slow_down: 'Too many wrong tries from this connection. Wait 10 minutes and try again.',
+    wrong_sign_in: 'The organization name or password is not right.',
+    name_taken: 'That name is already taken. Pick another one.',
+    bad_name: 'Use 3 to 40 characters for the organization name.',
+    short_password: 'Use at least 8 characters for the password.',
+    too_many_new: 'This connection already started 3 organizations today. Try again tomorrow.',
+    site_full: 'This site is full right now (200 organizations). Try again in a few days.',
+    not_organizer: 'Only an organizer can do that.',
+    too_big: 'This change is too large to save.',
+    event_full: 'This organization is full (30,000 records).',
+    bad_collection: 'The app tried to save something unknown.',
+    bad_id: 'The app tried to save something without a name.'
+  };
   async function rpc(fn, args) {
     const h = { 'Content-Type': 'application/json', apikey: CFG.key };
     if (/^eyJ/.test(CFG.key)) h.Authorization = 'Bearer ' + CFG.key; // legacy anon keys are JWTs
     let r;
     try { r = await fetch(CFG.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers: h, body: JSON.stringify(args) }) }
-    catch (e) { throw Object.assign(new Error('No connection'), { retry: true }) }
+    catch (e) { throw Object.assign(new Error('Could not reach the server. Check your connection and try again.'), { retry: true }) }
     const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null } catch (e) {}
     if (!r.ok) {
       const code = j && j.message || 'HTTP ' + r.status;
-      throw Object.assign(new Error(MSG[code] || code), { code, retry: r.status >= 500 || r.status === 429 });
+      const known = /Could not find the function/i.test(code) ? 'The database is on an older version. Run supabase-setup.sql again in Supabase.' : MSG[code];
+      throw Object.assign(new Error(known || code), { code, retry: r.status >= 500 || r.status === 429 });
     }
+    if (j && j.error) throw Object.assign(new Error(MSG[j.error] || j.error), { code: j.error, retry: j.error === 'slow_down' });
     return j;
   }
-  const MSG = {
-    wrong_host_password: 'That host password is not right.',
-    host_password_not_set: 'The host password was never set. Change CHANGE-ME in the setup SQL and run it again.',
-    too_many_events: 'There are already 100 open events. End an old one first.',
-    event_gone: 'This event has ended.',
-    too_big: 'This change is too large to save.',
-    event_full: 'This event is full (30,000 records).',
-    bad_collection: 'The app tried to save something unknown.',
-    bad_id: 'The app tried to save something without a name.'
-  };
 
   // ---------- the store
   const cache = {};            // collection -> Map(id -> data)
@@ -71,7 +96,7 @@
   const pending = new Map();   // "coll/id" -> {coll,id,data} not yet confirmed by the server
   const inflight = new Map();  // "coll/id" -> promise of the running send
   const subs = {};             // collection -> Set({cb,err})
-  let since = 0, loaded = false, polls = 0, timer = 0, gone = false, offline = false, expires = '';
+  let since = 0, loaded = false, polls = 0, timer = 0, gone = false, offline = false, expires = '', orgName = '';
   let resolveDb;
   const dbReady = new Promise(r => { resolveDb = r });
 
@@ -89,8 +114,18 @@
     m.set(id, d); return true;
   }
 
+  // Name this key in the list on this device (organization, role, person, event).
+  function describe(meRes) {
+    const m = meRes.m, ev = meRes.ev;
+    let who = '';
+    if (/^[jp]-/.test(m)) who = coll('people').get(m.slice(2))?.ign || '';
+    else if (/^c-/.test(m)) { for (const r of coll('runs').values()) { const c = (r.crew || []).find(x => 'c-' + x.id === m); if (c) { who = c.ign || ''; break } } }
+    upsert({ k: KEY, m, ev, org: orgName, who, evName: ev ? coll('events').get(ev)?.name || '' : '' });
+    LS.set('wf-active', KEY);
+  }
+
   async function pull(full) {
-    const res = await rpc('wf_pull', { p_room: room, p_since: full ? 0 : since });
+    const res = await rpc('wf_pull', { p_key: KEY, p_since: full ? 0 : since });
     const changed = new Set();
     if (full) {
       const there = new Set(res.docs.map(x => x.c + '/' + x.i));
@@ -100,10 +135,10 @@
       }
     }
     res.docs.forEach(x => { if (apply(x.c, x.i, x.d, x.r)) changed.add(x.c) });
-    since = Math.max(since, res.rev || 0); expires = res.expires;
-    if (changed.has('events') || !loaded) remember(room, { name: [...coll('events').values()].map(e => e.name).filter(Boolean).join(', '), exp: expires });
+    since = Math.max(since, res.rev || 0); expires = res.expires; orgName = res.org || '';
+    if (!loaded || changed.has('people') || changed.has('events')) describe(res.me || {});
     if (!loaded) { loaded = true; resolveDb(db) } else changed.forEach(emit);
-    if (shareBox) shareBox.update();
+    mine.update();
   }
 
   function setOffline(on) {
@@ -115,21 +150,21 @@
   async function send(k) {
     while (pending.has(k)) {
       const op = pending.get(k);
-      const rev = await rpc('wf_put', { p_room: room, p_coll: op.coll, p_id: op.id, p_data: op.data });
-      if (pending.get(k) === op) { pending.delete(k); revOf[k] = Math.max(revOf[k] || 0, rev) }
+      const res = await rpc('wf_put', { p_key: KEY, p_coll: op.coll, p_id: op.id, p_data: op.data });
+      if (pending.get(k) === op) { pending.delete(k); revOf[k] = Math.max(revOf[k] || 0, res.rev) }
     }
   }
   function start(k) {
     if (inflight.has(k)) return inflight.get(k);
     const p = send(k).then(() => setOffline(false), e => {
-      if (e.code === 'event_gone') { endScreen(); return }
+      if (e.code === 'bad_key') { lost(); return }
       if (e.retry) { setOffline(true); return } // stays pending, retried on the next poll
       pending.delete(k); throw e;               // refused: the next full resync puts the server copy back
     }).finally(() => inflight.delete(k));
     inflight.set(k, p); return p;
   }
   function write(c, id, data) {
-    if (gone) return Promise.reject(new Error(MSG.event_gone));
+    if (gone) return Promise.reject(new Error(MSG.bad_key));
     const k = c + '/' + id, m = coll(c);
     if (data == null) m.delete(id); else m.set(id, clone(data));
     pending.set(k, { coll: c, id, data: data == null ? null : m.get(id) });
@@ -143,13 +178,13 @@
     for (const k of pending.keys()) if (!inflight.has(k)) start(k);
     try { polls++; await pull(polls % FULL_EVERY === 1); if (!pending.size) setOffline(false) }
     catch (e) {
-      if (e.code === 'event_gone') { endScreen(); return }
+      if (e.code === 'bad_key') { lost(); return }
       if (!loaded && !e.retry) { gate('error', e.message); return }
       setOffline(true);
     }
     timer = setTimeout(loop, document.hidden ? POLL_HIDDEN : POLL);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && room && !gone) loop() });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && KEY && !gone) loop() });
   addEventListener('beforeunload', e => { if (pending.size) { e.preventDefault(); e.returnValue = '' } });
 
   const db = {
@@ -185,160 +220,225 @@
   window.claude = {
     hosted: true,
     use(cap) {
-      if (cap === 'db') return configured && room ? dbReady : new Promise(() => {});
+      if (cap === 'db') return configured && KEY ? dbReady : new Promise(() => {});
       if (cap === 'downloads') return Promise.resolve(downloads);
       return Promise.reject(Object.assign(new Error('Not available on this site'), { code: 'unavailable' }));
     }
   };
 
-  // ---------- screens and the event link control (styled with the app's own tokens, see DESIGN.md)
+  // ---------- switching keys: always a fresh page, so nothing from the last organization stays on screen
+  function useKey(k, m) { LS.set('wf-active', k); location.hash = homeOf(m); location.reload() }
+  async function joinCode(raw) {
+    const k = normCode(raw);
+    if (k.length !== 11) throw new Error('Codes look like JDG-7K2M-Q9XR: 3 letters and 8 more characters.');
+    const r = await rpc('wf_who', { p_key: k });
+    upsert({ k, m: r.m, ev: r.ev, org: r.org || '' });
+    useKey(k, r.m);
+  }
+  function lost() {
+    if (gone) return; gone = true; clearTimeout(timer); dropKey(KEY); gate('lost');
+  }
+
+  // ---------- screens (styled with the app's own tokens, see DESIGN.md)
   const ICON = {
-    link: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
-    copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'
+    x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    eye: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
   };
   const css = `
 #wfGate{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;display:grid;place-items:start center;padding:var(--sp6) var(--sp4)}
-#wfGate .in{width:min(560px,100%);display:grid;gap:var(--sp4)}
+#wfGate .in{width:min(520px,100%);display:grid;gap:var(--sp4)}
 #wfGate h1{font:700 36px/1.1 Rajdhani,sans-serif;margin:0;color:var(--ink)}
 #wfGate h2{font:700 20px/1.2 Rajdhani,sans-serif;margin:0;color:var(--ink)}
-#wfGate p{margin:0;color:var(--dim);font-size:15px;max-width:90ch}
+#wfGate p{margin:0;color:var(--dim);font-size:15px}
 #wfGate .box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r3);padding:var(--sp4);display:grid;gap:var(--sp3)}
-#wfGate label{font-size:13px;color:var(--dim);font-weight:600}
+#wfGate label{font-size:13px;color:var(--dim);font-weight:600;display:grid;gap:var(--sp1)}
 #wfGate .row{display:flex;gap:var(--sp2)}
-#wfGate input{flex:1;min-width:0;height:var(--h)}
+#wfGate input{flex:1;min-width:0;height:var(--h);width:100%;box-sizing:border-box}
+#wfGate #wfCode{text-transform:uppercase;letter-spacing:.08em}
 #wfGate button{height:var(--h);padding:0 var(--sp4);white-space:nowrap}
 #wfGate button.wfPri{background:var(--pri);color:var(--onpri);border-color:var(--pri);font-weight:600}
-#wfGate .err{color:var(--bad);font-size:13px;min-height:0}
+#wfGate .pw{position:relative;display:flex}
+#wfGate .pw input{padding-right:var(--h)}
+#wfGate .pw button{position:absolute;right:0;top:0;width:var(--h);padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border-color:transparent;color:var(--dim)}
+#wfGate .pw button[aria-pressed=true]{color:var(--cyan)}
+#wfGate .hint{font-size:13px}
+#wfGate .err{color:var(--bad);font-size:13px}
 #wfGate .err:empty{display:none}
-#wfGate ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp2)}
-#wfGate li a{display:flex;justify-content:space-between;gap:var(--sp3);padding:var(--sp2) var(--sp3);border:1px solid var(--line);border-radius:var(--r1);color:var(--ink);text-decoration:none}
-#wfGate li a:hover,#wfGate li a:focus-visible{border-color:var(--cyan)}
-#wfGate li small{color:var(--dim);font-size:13px;white-space:nowrap}
-#wfGate code{font-size:13px;color:var(--ink2)}
-.wfShareW{position:relative;order:3}
-#wfShare{width:var(--h);height:var(--h);padding:0;display:inline-flex;align-items:center;justify-content:center}
-#wfPop{position:absolute;right:0;top:calc(100% + var(--sp2));z-index:30;width:min(380px,92vw);background:var(--panel);border:1px solid var(--line2);border-radius:var(--r3);padding:var(--sp4);display:grid;gap:var(--sp3);box-shadow:0 10px 30px #0007}
-#wfPop[hidden]{display:none}
-#wfPop .lbl2{font-size:13px;color:var(--dim);font-weight:600}
-#wfPop .row{display:flex;gap:var(--sp2)}
-#wfPop input{flex:1;min-width:0;height:var(--h);font-size:13px}
-#wfPop .cp{width:var(--h);height:var(--h);padding:0;display:inline-flex;align-items:center;justify-content:center;background:var(--pri);color:var(--onpri);border-color:var(--pri)}
-#wfPop p{margin:0;font-size:13px;color:var(--dim)}
-#wfPop .end{justify-self:start;height:var(--hs);padding:0 var(--sp3);color:var(--bad);border-color:var(--line2);background:transparent}
-body.inframe .wfShareW,body[data-v^=overlay] .wfShareW{display:none}
+#wfGate .back{justify-self:start;height:var(--hs);padding:0 var(--sp3)}
+.wfSeg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line2);border-radius:var(--r1);overflow:hidden}
+.wfSeg button{all:unset;box-sizing:border-box;text-align:center;height:var(--hs);line-height:var(--hs);font-size:13px;color:var(--ink2);cursor:pointer;border-left:1px solid var(--line2)}
+.wfSeg button:first-child{border-left:0}
+.wfSeg button:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+.wfSeg button[aria-pressed=true]{background:var(--cyan);color:var(--oncyan);font-weight:600}
+.wfKeys{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp2)}
+.wfKeys li{display:flex;gap:var(--sp2);align-items:stretch}
+.wfKeys .go{all:unset;box-sizing:border-box;flex:1;min-width:0;display:grid;gap:2px;padding:var(--sp2) var(--sp3);border:1px solid var(--line);border-radius:var(--r1);cursor:pointer;color:var(--ink)}
+.wfKeys .go:hover,.wfKeys .go:focus-visible{border-color:var(--cyan)}
+.wfKeys .go[aria-current=true]{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 12%,transparent);cursor:default}
+.wfKeys .go b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wfKeys .go small{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wfKeys .rm{width:var(--h);min-width:var(--h);padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--dim);background:transparent}
+#wfGate .wfKeys .rm{width:auto;height:auto;padding:0}
+#wfGate .wfKeys .go{height:auto;padding:var(--sp2) var(--sp3)}
+#wfMine{display:grid;gap:var(--sp3);margin-bottom:var(--sp4);max-width:520px}
+#wfMine .lbl{font-size:13px;color:var(--dim);font-weight:600}
+#wfMine .row{display:flex;gap:var(--sp2);flex-wrap:wrap}
+#wfMine .row button{height:var(--hs);padding:0 var(--sp3)}
+#wfMine .end{color:var(--bad);background:transparent;border-color:var(--line2)}
+#wfMine .end[hidden]{display:none}
+#wfAddL{display:block;font-size:13px;color:var(--dim);font-weight:600;margin-bottom:var(--sp1)}
+body.hosted #codeF[hidden]{display:flex!important}
+body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data-roleout]{display:none!important}
 `;
   const addCss = () => { if (!document.getElementById('wfCss')) document.head.append(el('style', { id: 'wfCss', text: css })) };
 
-  function startCard(errBox) {
-    const pw = el('input', { type: 'password', id: 'wfPw', autocomplete: 'current-password', placeholder: 'Host password' });
+  const keyLine = x => {
+    const role = ROLE(x.m), name = x.m === 'org' ? '' : x.who;
+    return [x.org || 'Organization', [role, name, x.evName].filter(Boolean).join(' \u00b7 ')];
+  };
+  function keyList(onPick) {
+    const list = keys();
+    if (!list.length) return null;
+    const ul = el('ul', { class: 'wfKeys' });
+    const draw = () => {
+      ul.replaceChildren(...keys().map(x => {
+        const [a, b] = keyLine(x), cur = KEY && x.k === KEY && !gone;
+        const go = el('button', { type: 'button', class: 'go', 'aria-current': cur ? 'true' : false, title: cur ? 'You are using this one' : 'Switch to this', on: { click: () => { if (!cur) onPick(x) } } },
+          el('b', { text: a }), el('small', { text: b }));
+        const rm = el('button', { type: 'button', class: 'rm', title: 'Remove from this device', 'aria-label': 'Remove ' + a + ' from this device', on: { click: () => {
+          const msg = x.m === 'org' ? 'You will need the organization name and password to get back in.' : 'You will need the code again to get back in.';
+          const doIt = () => { dropKey(x.k); if (cur) location.reload(); else { draw(); if (!keys().length) ul.closest('.box,#wfMine')?.remove() } };
+          typeof window.ask === 'function' && !document.getElementById('wfGate') ? window.ask('Remove from this device?', msg, '', doIt, false) : (confirm('Remove from this device? ' + msg) && doIt());
+        } } });
+        rm.innerHTML = ICON.x;
+        return el('li', {}, go, rm);
+      }));
+    };
+    draw();
+    return ul;
+  }
+
+  function pwField(id, auto) {
+    const inp = el('input', { type: 'password', id, autocomplete: auto, minlength: 8, required: true });
+    const eye = el('button', { type: 'button', title: 'Show password', 'aria-label': 'Show password', 'aria-pressed': 'false', on: { click: () => {
+      const on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', on); inp.focus();
+    } } });
+    eye.innerHTML = ICON.eye;
+    return el('span', { class: 'pw' }, inp, eye);
+  }
+
+  function joinBox() {
+    const inp = el('input', { id: 'wfCode', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'JDG-7K2M-Q9XR', required: true });
     const err = el('p', { class: 'err', role: 'alert' });
-    const go = el('button', { type: 'submit', class: 'wfPri', text: 'Start event' });
-    const f = el('form', { class: 'box', on: { submit: async e => {
+    const go = el('button', { type: 'submit', class: 'wfPri', text: 'Join' });
+    return el('form', { class: 'box', on: { submit: async e => {
+      e.preventDefault(); err.textContent = ''; go.disabled = true;
+      try { await joinCode(inp.value) } catch (x) { err.textContent = x.message; go.disabled = false }
+    } } },
+      el('h2', { text: 'Join with your code' }),
+      el('p', { class: 'hint', text: 'Judges, staff and contestants: the organizer sends you a code on Discord.' }),
+      el('label', { for: 'wfCode', text: 'Access code' }),
+      el('div', { class: 'row' }, inp, go), err);
+  }
+
+  function orgBox() {
+    let mode = 'new';
+    const name = el('input', { id: 'wfOrg', autocomplete: 'organization', maxlength: 40, required: true, placeholder: 'Your clan or community' });
+    const pw = pwField('wfPw', 'new-password');
+    const hint = el('p', { class: 'hint' });
+    const err = el('p', { class: 'err', role: 'alert' });
+    const go = el('button', { type: 'submit', class: 'wfPri' });
+    const seg = el('div', { class: 'wfSeg', role: 'group', 'aria-label': 'Organizers' });
+    const opts = [['new', 'Start an organization'], ['in', 'Sign in']].map(([v, t]) => el('button', { type: 'button', 'aria-pressed': 'false', text: t, on: { click: () => set(v) } }));
+    seg.append(...opts);
+    function set(v) {
+      mode = v; err.textContent = '';
+      opts.forEach((b, i) => b.setAttribute('aria-pressed', (i === 0) === (v === 'new')));
+      go.textContent = v === 'new' ? 'Create' : 'Sign in';
+      pw.querySelector('input').setAttribute('autocomplete', v === 'new' ? 'new-password' : 'current-password');
+      hint.textContent = v === 'new'
+        ? 'You become its main organizer. Use at least 8 characters, and keep the password safe: it can\u2019t be recovered, and anyone who has it is an organizer.'
+        : 'Use the organization name and password you chose when you started it.';
+    }
+    set('new');
+    return el('form', { class: 'box', on: { submit: async e => {
       e.preventDefault(); err.textContent = ''; go.disabled = true;
       try {
-        const r = await rpc('wf_new_room', { p_code: pw.value });
-        const o = owners(); o[r.room] = r.owner; LS.set('wf-owner', o);
-        remember(r.room, { mine: true, exp: r.expires });
-        location.assign(linkFor(r.room) + '#setup');
-      } catch (x) { err.textContent = x.retry ? 'Could not reach the event store. Check your connection and try again.' : x.message; go.disabled = false }
+        const r = await rpc(mode === 'new' ? 'wf_new_org' : 'wf_sign_in', { p_name: name.value, p_password: pw.querySelector('input').value });
+        upsert({ k: r.key, m: 'org', org: r.org, ev: '' });
+        useKey(r.key, 'org');
+      } catch (x) { err.textContent = x.message; go.disabled = false }
     } } },
-      el('h2', { text: 'Start a new event' }),
-      el('p', { text: 'You get a private link for this event. Share it with your judges and crew on Discord, with their access codes.' }),
-      el('label', { for: 'wfPw', text: 'Host password' }),
-      el('div', { class: 'row' }, pw, go), err);
-    return f;
-  }
-  function joinCard() {
-    const inp = el('input', { id: 'wfJoin', autocomplete: 'off', placeholder: 'Paste the event link' });
-    const err = el('p', { class: 'err', role: 'alert' });
-    return el('form', { class: 'box', on: { submit: e => {
-      e.preventDefault(); const k = keyFrom(inp.value);
-      if (!k) { err.textContent = 'That doesn\u2019t look like an event link. It ends with ?e= and a long code.'; return }
-      location.assign(linkFor(k));
-    } } },
-      el('h2', { text: 'Join an event' }),
-      el('label', { for: 'wfJoin', text: 'Event link' }),
-      el('div', { class: 'row' }, inp, el('button', { type: 'submit', text: 'Open' })), err);
-  }
-  function recentCard() {
-    const list = recent().filter(x => !x.exp || new Date(x.exp) > new Date());
-    if (!list.length) return null;
-    return el('div', { class: 'box' }, el('h2', { text: 'On this device' }),
-      el('ul', {}, list.map(x => el('li', {}, el('a', { href: linkFor(x.k) },
-        el('span', { text: x.name || 'Unnamed event' }),
-        el('small', { text: (owners()[x.k] ? 'You started it' : 'Joined') + (x.exp ? ' \u00b7 until ' + fmtDay(x.exp) : '') }))))));
+      el('h2', { text: 'Organizers' }), seg,
+      el('label', { for: 'wfOrg', text: 'Organization name' }), name,
+      el('label', { for: 'wfPw', text: 'Password' }), pw, hint,
+      el('div', { class: 'row' }, go), err);
   }
 
   function gate(kind, detail) {
     addCss();
     document.getElementById('wfGate')?.remove();
     const head = {
-      start: ['Fashion contest wardrobe', 'Run a fashion contest for one event. No accounts: each event has its own private link, and everything is deleted ' + TTL_DAYS + ' days after the last change.'],
-      ended: ['This event isn\u2019t available', 'Either it has ended (the organizer ended it, or ' + TTL_DAYS + ' days passed since the last change and its data was deleted) or the link is incomplete. Ask the organizer for the link again.'],
-      closed: ['Event ended', 'Everything in it was deleted. Thanks for running the show!'],
-      error: ['Can\u2019t open this event', detail || 'Something went wrong.'],
-      setup: ['Almost ready', 'This copy of the app isn\u2019t connected to an event store yet.']
+      start: ['Tenno Runway', 'Run Warframe fashion contests: events, categories, judges and the presentation queue. No accounts needed.'],
+      lost: ['That access no longer works', 'The organizer removed this code, or the organization was deleted after ' + TTL_DAYS + ' days without changes. Ask the organizer for a new code.'],
+      closed: ['Organization deleted', 'Everything in it was deleted. Thanks for running the show!'],
+      error: ['Can\u2019t open this', detail || 'Something went wrong.'],
+      setup: ['Almost ready', 'This copy of the app isn\u2019t connected to a database yet.']
     }[kind];
-    const body = kind === 'setup'
-      ? [el('div', { class: 'box' }, el('p', { text: 'Open config.js and paste your Supabase project URL and publishable key, then reload. SETUP.md walks you through it step by step.' }), el('code', { text: "window.WARDROBE_CONFIG = { url: 'https://\u2026.supabase.co', key: 'sb_publishable_\u2026' };" }))]
-      : [startCard(), joinCard(), recentCard()];
-    const g = el('div', { id: 'wfGate', role: 'dialog', 'aria-modal': 'true', 'aria-label': head[0] }, el('div', { class: 'in' }, el('h1', { text: head[0] }), el('p', { text: head[1] }), body));
+    let body;
+    if (kind === 'setup') body = [el('div', { class: 'box' }, el('p', { text: 'Open config.js and paste your Supabase project URL and publishable key, then reload.' }), el('code', { text: "window.WARDROBE_CONFIG = { url: 'https://\u2026.supabase.co', key: 'sb_publishable_\u2026' };" }))];
+    else {
+      const list = keyList(x => useKey(x.k, x.m));
+      body = [list && el('div', { class: 'box' }, el('h2', { text: 'On this device' }), list), joinBox(), orgBox()];
+    }
+    const back = KEY && !gone && kind === 'start' ? el('button', { type: 'button', class: 'back', text: 'Back to the app', on: { click: () => g.remove() } }) : null;
+    const g = el('div', { id: 'wfGate', role: 'dialog', 'aria-modal': 'true', 'aria-label': head[0] },
+      el('div', { class: 'in' }, back, el('h1', { text: head[0] }), el('p', { text: head[1] }), body));
     document.body.append(g);
-    (g.querySelector('#wfJoin') && kind !== 'start' ? g.querySelector('#wfJoin') : g.querySelector('input'))?.focus();
+    if (!keys().length) g.querySelector('#wfCode')?.focus();
   }
 
-  function endScreen(kind) {
-    if (gone) return; gone = true; clearTimeout(timer); forget(room); gate(kind || 'ended');
-  }
-
-  let shareBox = null;
-  function addShare() {
-    const header = document.querySelector('header');
-    if (!header || document.getElementById('wfShare')) return;
+  // ---------- inside the app: the keys on this device sit at the top of My role
+  const mine = { update() {} };
+  function addMine() {
+    const sec = document.querySelector('[data-view="role"] section'), form = document.getElementById('codeF');
+    if (!sec || !form || document.getElementById('wfMine')) return;
     addCss();
-    const btn = el('button', { type: 'button', id: 'wfShare', title: 'Event link', 'aria-label': 'Event link', 'aria-expanded': 'false', 'aria-controls': 'wfPop' });
-    btn.innerHTML = ICON.link;
-    const inp = el('input', { readonly: true, value: linkFor(room), 'aria-label': 'Event link', on: { focus: e => e.target.select() } });
-    const cp = el('button', { type: 'button', class: 'cp', title: 'Copy link', 'aria-label': 'Copy link' }); cp.innerHTML = ICON.copy;
-    const when = el('p');
-    const end = el('button', { type: 'button', class: 'end', text: 'End event and delete everything' });
-    const pop = el('div', { id: 'wfPop', hidden: true, role: 'dialog', 'aria-label': 'Event link' },
-      el('span', { class: 'lbl2', text: 'Event link' }), el('div', { class: 'row' }, inp, cp),
-      el('p', { text: 'Anyone with this link can open this event, so share it only with your judges and crew. Their access codes still decide what they see.' }),
-      when, end);
-    const show = on => { pop.hidden = !on; btn.setAttribute('aria-expanded', on); if (on) { shareBox.update(); inp.focus() } };
-    btn.addEventListener('click', () => show(pop.hidden));
-    document.addEventListener('mousedown', e => { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) show(false) }, true);
-    pop.addEventListener('keydown', e => { if (e.key === 'Escape') { show(false); btn.focus() } });
-    cp.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(inp.value) } catch (e) { inp.select(); document.execCommand && document.execCommand('copy') }
-      typeof window.toast === 'function' ? window.toast('Event link copied') : (cp.title = 'Copied');
-    });
+    const box = el('div', { id: 'wfMine' });
+    const end = el('button', { type: 'button', class: 'end', text: 'Delete this organization' });
+    const draw = () => {
+      const list = keyList(x => useKey(x.k, x.m));
+      box.replaceChildren(el('span', { class: 'lbl', text: 'On this device' }), list || el('span', {}),
+        el('div', { class: 'row' }, el('button', { type: 'button', text: 'Start page', title: 'Start or sign in to another organization', on: { click: () => gate('start') } }), end));
+      end.hidden = !(me && me.m === 'org');
+    };
     end.addEventListener('click', () => {
       const doIt = async () => {
-        try {
-          const ok = await rpc('wf_end_room', { p_room: room, p_owner: owners()[room] || '' });
-          if (!ok) { typeof window.toast === 'function' && window.toast('Only the device that started this event can end it'); return }
-          endScreen('closed');
-        } catch (e) { typeof window.toast === 'function' ? window.toast(e.message) : alert(e.message) }
+        try { await rpc('wf_end_room', { p_key: KEY }); gone = true; clearTimeout(timer); keys().filter(x => x.org === orgName).forEach(x => dropKey(x.k)); dropKey(KEY); gate('closed') }
+        catch (e) { toast(e.message) }
       };
-      const msg = 'Everyone loses access and all participants, scores and settings are deleted for good. Download the CSV on Results first if you want a record.';
-      if (typeof window.ask === 'function') window.ask('End this event?', msg, '', doIt, false); else if (confirm(msg)) doIt();
+      const msg = 'This deletes ' + (orgName || 'the organization') + ' with all its events, people, codes and scores, for everyone, for good. Download the CSV on Results first if you want a record.';
+      typeof window.ask === 'function' ? window.ask('Delete this organization?', msg, '', doIt, false) : (confirm(msg) && doIt());
     });
-    const wrap = el('span', { class: 'wfShareW' }, btn, pop);
-    const st = document.getElementById('status');
-    st ? st.before(wrap) : header.append(wrap);
-    shareBox = { update() {
-      end.hidden = !owners()[room];
-      when.textContent = expires ? 'Deleted automatically on ' + fmtDay(expires) + ' unless something changes before then (' + TTL_DAYS + ' days after the last change).' : '';
-    } };
-    shareBox.update();
+    sec.prepend(box);
+    form.before(el('label', { id: 'wfAddL', for: 'codeIn', text: 'Got another code? Add it here' }));
+    // The app's code box asks the server instead of looking codes up on this screen.
+    document.addEventListener('submit', async e => {
+      if (e.target.id !== 'codeF') return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const inp = document.getElementById('codeIn');
+      try { await joinCode(inp.value) } catch (x) { toast(x.message) }
+    }, true);
+    let last = '';
+    mine.update = () => { const j = JSON.stringify(keys()); if (j === last || document.activeElement?.closest?.('#wfMine')) return; last = j; draw() };
+    mine.update();
   }
 
   function boot() {
+    document.body.classList.add('hosted');
     if (!configured) return gate('setup');
-    if (!room) return gate('start');
-    addShare();
+    if (!KEY) return gate('start');
+    addMine();
     loop();
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', boot) : boot();
