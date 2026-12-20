@@ -18,4 +18,10 @@ How people get in:
   An organization is deleted 30 days after its last change, or right away when a host deletes it (the X next to it under My role > On this device).
 - Clicking "Tenno Runway" in the top bar opens the start page (join with another code, sign in, or start an organization).
 - Stream setup (hosts) shows a read-only overlay link for an OBS Browser Source (`?view=...#overlay-clear`). It can't change anything, and New link cancels the old one.
-- Page access per role is applied by the app, not by the database.
+- One person, one code: everyone in an event with the same in-game name is one person (for example a judge who also runs camera).
+  Their code opens all their roles; its 3 letters show the main one (judge, then crew, then contestant). Nobody judges a category they enter.
+- Extra powers per person (pencil next to their name on People): Times and phases, People, Run the show, Categories and item rules, Co-host
+  (everything the host can do, codes included, except deleting the organization).
+- The database checks every save, not only the app: each code can change only what its roles' pages (My role > What each role sees)
+  and its extra powers allow. A judge saves only their own scores, never in a locked category or one they enter.
+  Nobody changes their own roles or names. Hosts and co-hosts see the codes and the Audit log; others don't.

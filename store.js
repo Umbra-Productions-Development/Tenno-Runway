@@ -27,12 +27,21 @@
     kids.flat().forEach(c => c != null && n.append(c));
     return n;
   };
-  const toast = t => typeof window.toast === 'function' ? window.toast(t) : alert(t);
+  const T = t => window.TR && window.TR.t ? window.TR.t(t) : t;   // Portuguese when the EN | PT switch says so (alerts and confirms aren't on the page)
+  const toast = t => typeof window.toast === 'function' ? window.toast(t) : alert(T(t));
   const fmtDay = iso => { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) } catch (e) { return '' } };
   // Codes: ignore case, spaces and dashes; O means 0 and I/L mean 1 after the 3-letter role label. Shown as JDG-7K2M-Q9XR.
   const normCode = v => { v = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return v.length === 11 ? v.slice(0, 3) + v.slice(3).replace(/O/g, '0').replace(/[IL]/g, '1') : v };
   const fmtCode = c => c && c.length === 11 ? c.slice(0, 3) + '-' + c.slice(3, 7) + '-' + c.slice(7) : c;
   const ROLE = m => m === 'org' ? 'Host' : /^j-/.test(m) ? 'Judge' : /^c-/.test(m) ? 'Crew' : /^p-/.test(m) ? 'Contestant' : '';
+  // One code can hold several roles (same in-game name in one event) plus extra powers: "Co-host · Judge + Camera".
+  const KN = { j: 'Judge', p: 'Contestant', cam: 'Camera', que: 'Queue helper', ush: 'Usher', c: 'Crew' };
+  const roleLabel = x => {
+    const a = x && x.acc, ks = a && Array.isArray(a.kinds) ? a.kinds.filter(k => KN[k]) : [];
+    if (!ks.length) return ROLE(x && x.m);
+    return [a.powers && a.powers.includes('cohost') ? 'Co-host' : '', [...new Set(ks.map(k => KN[k]))].join(' + ')].filter(Boolean).join(' \u00b7 ');
+  };
+  const isCoKey = x => !!x && (x.m === 'org' || !!(x.acc && x.acc.powers && x.acc.powers.includes('cohost')));
   const homeOf = m => m === 'org' ? 'setup' : /^j-/.test(m) ? 'judge' : 'role';
 
   // ---------- keys on this device: [{k, m, ev, org, who, ev_name, at}], one active
@@ -75,6 +84,9 @@
     short_password: 'Use at least 8 characters for the password.',
     site_full: 'This site is full right now (200 organizations). Try again in a few days.',
     not_organizer: 'Only the host can do that.',
+    no_access: 'Your role can\u2019t change that. Ask the host for the extra power if you need it.',
+    locked: 'This category is locked: its scores are final.',
+    own_category: 'You compete in this category, so you can\u2019t judge it.',
     read_only: 'This overlay link can\u2019t change anything.',
     too_big: 'This change is too large to save.',
     event_full: 'This organization is full (30,000 records).',
@@ -103,7 +115,7 @@
   const pending = new Map();   // "coll/id" -> {coll,id,data} not yet confirmed by the server
   const inflight = new Map();  // "coll/id" -> promise of the running send
   const subs = {};             // collection -> Set({cb,err})
-  let since = 0, loaded = false, polls = 0, timer = 0, gone = false, offline = false, expires = '', orgName = '';
+  let since = 0, loaded = false, polls = 0, timer = 0, gone = false, offline = false, expires = '', orgName = '', forceFull = false, lostTry = 0, acc = null;
   let resolveDb;
   const dbReady = new Promise(r => { resolveDb = r });
 
@@ -124,10 +136,10 @@
   // Name this key in the list on this device (organization, role, person, event).
   function describe(meRes) {
     const m = meRes.m, ev = meRes.ev;
-    let who = '';
-    if (/^[jp]-/.test(m)) who = coll('people').get(m.slice(2))?.ign || '';
+    let who = meRes.acc && meRes.acc.ign ? String(meRes.acc.ign).trim() : '';
+    if (who) {} else if (/^[jp]-/.test(m)) who = coll('people').get(m.slice(2))?.ign || '';
     else if (/^c-/.test(m)) { for (const r of coll('runs').values()) { const c = (r.crew || []).find(x => 'c-' + x.id === m); if (c) { who = c.ign || ''; break } } }
-    upsert({ k: KEY, m, ev, org: orgName, who, evName: ev ? coll('events').get(ev)?.name || '' : '' });
+    upsert({ k: KEY, m, ev, org: orgName, who, acc: meRes.acc || null, evName: ev ? coll('events').get(ev)?.name || '' : '' });
     LS.set('wf-active', KEY);
   }
 
@@ -144,9 +156,12 @@
       }
     }
     res.docs.forEach(x => { if (apply(x.c, x.i, x.d, x.r)) changed.add(x.c) });
-    since = Math.max(since, res.rev || 0); expires = res.expires; orgName = res.org || '';
-    if (!VIEW && (!loaded || changed.has('people') || changed.has('events'))) describe(res.me || {});
-    if (!loaded) { loaded = true; resolveDb(db) } else changed.forEach(emit);
+    since = Math.max(since, res.rev || 0); expires = res.expires; orgName = res.org || ''; lostTry = 0;
+    const accNow = JSON.stringify(res.me && res.me.acc || null), accWas = JSON.stringify(acc);
+    if (res.me) acc = res.me.acc || null;
+    if (loaded && accNow !== accWas) forceFull = true;  // new roles or powers can show more (codes for a co-host): fetch everything again
+    if (!VIEW && (!loaded || accNow !== accWas || changed.has('people') || changed.has('events') || changed.has('runs'))) describe(res.me || {});
+    if (!loaded) { loaded = true; resolveDb(db); if (!VIEW) addObs() } else changed.forEach(emit);
     mine.update();
     setTimeout(() => obsShow(), 50);
   }
@@ -169,7 +184,8 @@
     const p = send(k).then(() => setOffline(false), e => {
       if (e.code === 'bad_key') { lost(); return }
       if (e.retry) { setOffline(true); return } // stays pending, retried on the next poll
-      pending.delete(k); throw e;               // refused: the next full resync puts the server copy back
+      pending.delete(k); forceFull = true;      // refused: the next poll fetches everything and puts the server copy back
+      toast(e.message); throw e;
     }).finally(() => inflight.delete(k));
     inflight.set(k, p); return p;
   }
@@ -187,7 +203,7 @@
     clearTimeout(timer);
     if (gone) return;
     for (const k of pending.keys()) if (!inflight.has(k)) start(k);
-    try { polls++; await pull(polls % FULL_EVERY === 1); if (!pending.size) setOffline(false) }
+    try { polls++; const f = forceFull || polls % FULL_EVERY === 1; forceFull = false; await pull(f); if (!pending.size) setOffline(false) }
     catch (e) {
       if (e.code === 'bad_key') { lost(); return }
       if (!loaded && !e.retry) { gate('error', e.message); return }
@@ -247,15 +263,17 @@
     useKey(k, r.m);
   }
   function lost() {
-    if (gone) return; gone = true; clearTimeout(timer);
+    if (gone) return;
+    if (!VIEW && lostTry < 1) { lostTry++; clearTimeout(timer); timer = setTimeout(loop, 4000); return }  // a code moving to another of the person's roles can be missing for a moment
+    gone = true; clearTimeout(timer);
     if (VIEW) { addCss(); document.body.append(el('div', { id: 'wfGate' }, el('div', { class: 'in' }, el('h1', { text: 'This overlay link no longer works' }), el('p', { text: 'Copy the new link from Stream setup in Tenno Runway.' })))); return }
     const was = keys().find(x => x.k === KEY) || me;
     dropKey(KEY); gate('lost', was);
   }
   function changed_(from, to) {
     gone = true; clearTimeout(timer);
-    upsert({ k: KEY, m: to.m, ev: to.ev || me.ev });
-    gate('changed', { from, to: to.m });
+    upsert({ k: KEY, m: to.m, ev: to.ev || me.ev, acc: to.acc || null });
+    gate('changed', { from, to: to.m, label: roleLabel({ m: to.m, acc: to.acc }) });
   }
 
   // ---------- screens (styled with the app's own tokens, see DESIGN.md)
@@ -284,6 +302,8 @@
 #wfGate .err{color:var(--bad);font-size:13px}
 #wfGate .err:empty{display:none}
 #wfGate .back{justify-self:start;height:var(--hs);padding:0 var(--sp3)}
+#wfGate .wfTop{display:flex;justify-content:space-between;align-items:center;gap:var(--sp2)}
+#wfGate .lsw button{height:var(--hs);padding:0 var(--sp2)}
 .wfSeg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line2);border-radius:var(--r1);overflow:hidden}
 .wfSeg button{all:unset;box-sizing:border-box;text-align:center;height:var(--hs);line-height:var(--hs);font-size:13px;color:var(--ink2);cursor:pointer;border-left:1px solid var(--line2)}
 .wfSeg button:first-child{border-left:0}
@@ -317,7 +337,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
   const addCss = () => { if (!document.getElementById('wfCss')) document.head.append(el('style', { id: 'wfCss', text: css })) };
 
   const keyLine = x => {
-    const role = ROLE(x.m), name = x.m === 'org' ? '' : x.who;
+    const role = roleLabel(x), name = x.m === 'org' ? '' : x.who;
     return [x.org || 'Organization', [role, name, x.evName].filter(Boolean).join(' \u00b7 ')];
   };
   // Delete an organization for everyone (the X on a host row). Same confirmation as before.
@@ -330,10 +350,10 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
         await rpc('wf_end_room', { p_key: x.k });
         keys().filter(y => y.k === x.k || (x.org && y.org === x.org)).forEach(y => dropKey(y.k));
         if (here) { gone = true; clearTimeout(timer); gate('closed') } else { redraw(); onGate ? null : toast(name + ' was deleted') }
-      } catch (e) { onGate ? alert(e.message) : toast(e.message) }
+      } catch (e) { onGate ? alert(T(e.message)) : toast(e.message) }
     };
     const msg = 'This deletes ' + name + ' with all its events, people, codes and scores, for everyone, for good. Download the CSV on Results first if you want a record.';
-    typeof window.ask === 'function' && !onGate ? window.ask('Delete this organization?', msg, '', doIt, false) : (confirm('Delete this organization? ' + msg) && doIt());
+    typeof window.ask === 'function' && !onGate ? window.ask('Delete this organization?', msg, '', doIt, false) : (confirm(T('Delete this organization?') + ' ' + T(msg)) && doIt());
   }
 
   function keyList(onPick) {
@@ -351,7 +371,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
           if (host) return endOrg(x, () => { draw(); if (!keys().length) ul.closest('.box,#wfMine')?.remove() });
           const msg = x.m === 'org' ? 'You will need the organization name and password to get back in.' : 'You will need the code again to get back in.';
           const doIt = () => { dropKey(x.k); if (cur) location.reload(); else { draw(); if (!keys().length) ul.closest('.box,#wfMine')?.remove() } };
-          typeof window.ask === 'function' && !document.getElementById('wfGate') ? window.ask('Remove from this device?', msg, '', doIt, false) : (confirm('Remove from this device? ' + msg) && doIt());
+          typeof window.ask === 'function' && !document.getElementById('wfGate') ? window.ask('Remove from this device?', msg, '', doIt, false) : (confirm(T('Remove from this device?') + ' ' + T(msg)) && doIt());
         } } });
         rm.innerHTML = ICON.x;
         return el('li', {}, go, rm);
@@ -422,14 +442,14 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     addCss();
     document.getElementById('wfGate')?.remove();
     const w = kind === 'lost' && detail || {}, org = w.org || 'the organization';
-    const role = ROLE(w.m), whoEv = [w.who, w.evName && 'in ' + w.evName].filter(Boolean).join(' ');
+    const role = roleLabel(w), whoEv = [w.who, w.evName && 'in ' + w.evName].filter(Boolean).join(' ');
     const head = {
       start: ['Tenno Runway', 'Run Warframe fashion contests: events, categories, judges and the presentation queue. No accounts needed.'],
       lost: w.m === 'org'
         ? ['Organization deleted', 'A host deleted ' + org + ', or it was removed after ' + TTL_DAYS + ' days without changes. Start a new one below.']
         : w.m ? ['Your role was removed', 'The host of ' + org + ' removed your ' + role.toLowerCase() + ' role' + (whoEv ? ' (' + whoEv + ')' : '') + ', or made you a new code. This code no longer works. If that\u2019s a mistake, ask the host for a new code.']
         : ['That access no longer works', 'The host removed this code, or the organization was deleted after ' + TTL_DAYS + ' days without changes. Ask the host for a new code.'],
-      changed: ['Your role changed', 'The host changed your role' + (detail && ROLE(detail.from) && ROLE(detail.to) ? ' from ' + ROLE(detail.from) + ' to ' + ROLE(detail.to) : '') + '.'],
+      changed: ['Your access changed', 'The host changed your roles' + (detail && detail.label ? '. You are now: ' + detail.label : '') + '. Continue to open the app with them.'],
       closed: ['Organization deleted', 'Everything in it was deleted. Thanks for running the show!'],
       error: ['Can\u2019t open this', detail || 'Something went wrong.'],
       setup: ['Almost ready', 'This copy of the app isn\u2019t connected to a database yet.']
@@ -442,8 +462,9 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       body = [list && el('div', { class: 'box' }, el('h2', { text: 'On this device' }), list), joinBox(), orgBox()];
     }
     const back = KEY && !gone && kind === 'start' ? el('button', { type: 'button', class: 'back', text: 'Back to the app', on: { click: () => g.remove() } }) : null;
+    const lsw = window.TR && window.TR.sw ? window.TR.sw() : null;
     const g = el('div', { id: 'wfGate', role: 'dialog', 'aria-modal': 'true', 'aria-label': head[0] },
-      el('div', { class: 'in' }, back, el('h1', { text: head[0] }), el('p', { text: head[1] }), body));
+      el('div', { class: 'in' }, (back || lsw) ? el('div', { class: 'wfTop' }, back || el('span'), lsw) : null, el('h1', { text: head[0] }), el('p', { text: head[1] }), body));
     if (back) g.addEventListener('keydown', e => { if (e.key === 'Escape') g.remove() });
     document.body.append(g);
     if (!keys().length) g.querySelector('#wfCode')?.focus(); else (back || g.querySelector('.go,button'))?.focus();
@@ -474,11 +495,12 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     mine.update();
   }
 
-  // ---------- Stream setup: the OBS Browser Source link (organizers only; the page has an empty #wfObs slot)
+  // ---------- Stream setup: the OBS Browser Source link (hosts and co-hosts; the page has an empty #wfObs slot)
   let obsShow = () => {};
   function addObs() {
     const slot = document.getElementById('wfObs');
-    if (!slot || !me || me.m !== 'org') { slot && slot.append(el('p', { class: 'muted', text: 'Ask the host for the overlay link.' })); return }
+    if (!slot || slot.dataset.wf) return; slot.dataset.wf = '1';
+    if (!me || !isCoKey({ m: me.m, acc })) { slot.append(el('p', { class: 'muted', text: 'Ask the host for the overlay link.' })); return }
     let vk = '';
     const inp = el('input', { readonly: true, 'aria-label': 'Overlay link for OBS', on: { focus: e => e.target.select() } });
     const link = () => { const ev = document.getElementById('evpick')?.value || ''; return location.origin + location.pathname + '?view=' + vk + (ev ? '&ev=' + encodeURIComponent(ev) : '') + '#overlay-clear' };
@@ -488,7 +510,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     } } });
     const nw = el('button', { type: 'button', text: 'New link', title: 'Make a new link; the old one stops working', on: { click: () => {
       const doIt = async () => { try { vk = (await rpc('wf_view_key', { p_key: KEY, p_new: true })).key; show(); toast('New overlay link ready. Update it in OBS.') } catch (e) { toast(e.message) } };
-      typeof window.ask === 'function' ? window.ask('Make a new overlay link?', 'The old link stops working, so OBS needs the new one.', '', doIt, false) : (confirm('Make a new overlay link? The old one stops working.') && doIt());
+      typeof window.ask === 'function' ? window.ask('Make a new overlay link?', 'The old link stops working, so OBS needs the new one.', '', doIt, false) : (confirm(T('Make a new overlay link?') + ' ' + T('The old link stops working, so OBS needs the new one.')) && doIt());
     } } });
     slot.append(el('label', { class: 'wfObsL', text: 'Overlay link for OBS (read-only, keep it private)' }), el('div', { class: 'row wfObsR' }, inp, cp, nw));
     document.getElementById('evpick')?.addEventListener('change', show);
@@ -512,7 +534,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     document.body.classList.add('hosted');
     if (!configured) return gate('setup');
     if (!KEY) return gate('start');
-    if (!VIEW) { addMine(); addObs(); addBrand() }
+    if (!VIEW) { addMine(); addBrand() }
     loop();
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', boot) : boot();
