@@ -16,7 +16,8 @@ How people get in:
   (their screen says "Your role was removed").
 - Limits: 20 wrong codes or 10 wrong passwords per 10 minutes per connection, and 200 organizations in all.
   An organization is deleted 30 days after its last change, or right away when a host deletes it (the X next to it under My role > On this device).
-- Clicking "Tenno Runway" in the top bar opens the start page (join with another code, sign in, or start an organization).
+- The start page (join with a code, sign in, or start an organization) lives at `#welcome`. The bare site address goes there when the device has no organization or code yet, otherwise straight to the app.
+  Clicking "Tenno Runway" in the top bar opens it; Back to the app, Esc or the browser's Back return to the page you were on. Switching EN | PT keeps the page.
 - Stream setup (hosts) shows a read-only overlay link for an OBS Browser Source (`?view=...#overlay-clear`). It can't change anything, and New link cancels the old one.
 - One person, one code: everyone in an event with the same in-game name is one person (for example a judge who also runs camera).
   Their code opens all their roles; its 3 letters show the main one (judge, then crew, then contestant). Nobody judges a category they enter.

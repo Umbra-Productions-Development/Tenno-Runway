@@ -254,7 +254,48 @@
   };
 
   // ---------- switching keys: always a fresh page, so nothing from the last organization stays on screen
-  function useKey(k, m) { LS.set('wf-active', k); location.hash = homeOf(m); location.reload() }
+  function useKey(k, m) { LS.set('wf-active', k); setHash('#' + homeOf(m)); location.reload() }
+
+  // ---------- the start page has its own address, #welcome (GitHub Pages serves one file, so a hash stands in for /welcome).
+  // Opening it from the app adds a history entry, so the browser's Back (and "Back to the app") return to the same page.
+  // That entry is marked in history.state, which survives the reload of the EN | PT switch.
+  const WELCOME = '#welcome';
+  const setHash = (h, push) => { try { history[push ? 'pushState' : 'replaceState'](push ? { wfFromApp: 1 } : null, '', location.pathname + location.search + h) } catch (e) {} };
+  const startOpen = () => document.getElementById('wfGate')?.dataset.kind === 'start';
+  function openStart(push) {
+    if (location.hash !== WELCOME) setHash(WELCOME, push && !!KEY && !gone);
+    if (!startOpen()) gate('start');
+  }
+  function backToApp() {
+    if (history.state && history.state.wfFromApp) { history.back(); return }  // the hashchange below closes the start page
+    document.getElementById('wfGate')?.remove();
+    location.replace('#' + homeOf(me && me.m));                                // opened straight on #welcome: go to this role's first page
+  }
+  addEventListener('hashchange', () => {
+    if (VIEW) return;
+    if (location.hash === WELCOME) { if (!startOpen()) gate('start'); return }
+    if (!KEY || gone) { if (document.getElementById('wfGate')) setTimeout(() => setHash(WELCOME)); return }  // no way into the app yet: stay on the start page (after the app's own hash handling)
+    if (startOpen()) document.getElementById('wfGate').remove();
+  });
+  // EN | PT reloads the page to swap every word: remember where the person was scrolled to and put them back there.
+  if (window.TR && window.TR.set) {
+    const set = window.TR.set;
+    window.TR.set = l => {
+      const gEl = document.getElementById('wfGate');
+      try { sessionStorage.setItem('wf-y', JSON.stringify({ h: location.hash, y: gEl ? gEl.scrollTop : scrollY, g: !!gEl })) } catch (e) {}
+      set(l);
+    };
+    let y = null; try { y = JSON.parse(sessionStorage.getItem('wf-y')); sessionStorage.removeItem('wf-y') } catch (e) {}
+    if (y && y.h === location.hash && y.y > 0) {
+      let n = 0;
+      const tryY = () => {                                                     // the app draws after its data arrives: wait until the page is tall enough
+        const box = y.g ? document.getElementById('wfGate') : document.scrollingElement;
+        if (box && box.scrollHeight - box.clientHeight >= y.y - 4) { box.scrollTop = y.y; return }
+        if (++n < 40) setTimeout(tryY, 100); else if (box) box.scrollTop = y.y;
+      };
+      addEventListener('load', () => setTimeout(tryY, 50));
+    }
+  }
   async function joinCode(raw) {
     const k = normCode(raw);
     if (k.length !== 11) throw new Error('Codes look like JDG-7K2M-Q9XR: 3 letters and 8 more characters.');
@@ -455,17 +496,19 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       setup: ['Almost ready', 'This copy of the app isn\u2019t connected to a database yet.']
     }[kind];
     let body;
+    if (kind === 'start' || kind === 'lost' || kind === 'closed') { if (location.hash !== WELCOME) setHash(WELCOME) }
     if (kind === 'changed') body = [el('div', { class: 'row' }, el('button', { type: 'button', class: 'wfPri', text: 'Continue', on: { click: () => useKey(KEY, detail.to) } }))];
     else if (kind === 'setup') body = [el('div', { class: 'box' }, el('p', { text: 'Open config.js and paste your Supabase project URL and publishable key, then reload.' }), el('code', { text: "window.TENNO_RUNWAY_CONFIG = { url: 'https://\u2026.supabase.co', key: 'sb_publishable_\u2026' };" }))];
     else {
       const list = keyList(x => useKey(x.k, x.m));
       body = [list && el('div', { class: 'box' }, el('h2', { text: 'On this device' }), list), joinBox(), orgBox()];
     }
-    const back = KEY && !gone && kind === 'start' ? el('button', { type: 'button', class: 'back', text: 'Back to the app', on: { click: () => g.remove() } }) : null;
+    const back = KEY && !gone && kind === 'start' ? el('button', { type: 'button', class: 'back', text: 'Back to the app', on: { click: backToApp } }) : null;
     const lsw = window.TR && window.TR.sw ? window.TR.sw() : null;
     const g = el('div', { id: 'wfGate', role: 'dialog', 'aria-modal': 'true', 'aria-label': head[0] },
       el('div', { class: 'in' }, (back || lsw) ? el('div', { class: 'wfTop' }, back || el('span'), lsw) : null, el('h1', { text: head[0] }), el('p', { text: head[1] }), body));
-    if (back) g.addEventListener('keydown', e => { if (e.key === 'Escape') g.remove() });
+    g.dataset.kind = kind;
+    if (back) g.addEventListener('keydown', e => { if (e.key === 'Escape') backToApp() });
     document.body.append(g);
     if (!keys().length) g.querySelector('#wfCode')?.focus(); else (back || g.querySelector('.go,button'))?.focus();
   }
@@ -525,7 +568,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     if (!b || b.dataset.wf) return;
     b.dataset.wf = '1';
     Object.assign(b, { tabIndex: 0, title: 'Start page' }); b.setAttribute('role', 'link');
-    const open = () => gate('start');
+    const open = () => openStart(true);
     b.addEventListener('click', open);
     b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } });
   }
@@ -533,8 +576,8 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
   function boot() {
     document.body.classList.add('hosted');
     if (!configured) return gate('setup');
-    if (!KEY) return gate('start');
-    if (!VIEW) { addMine(); addBrand() }
+    if (!KEY) return openStart(false);
+    if (!VIEW) { addMine(); addBrand(); if (location.hash === WELCOME) gate('start') }  // the app still loads behind it, for "Back to the app"
     loop();
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', boot) : boot();
