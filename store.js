@@ -29,7 +29,7 @@
   };
   const T = t => window.TR && window.TR.t ? window.TR.t(t) : t;   // Portuguese when the EN | PT switch says so (alerts and confirms aren't on the page)
   const toast = t => typeof window.toast === 'function' ? window.toast(t) : alert(T(t));
-  const fmtDay = iso => { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) } catch (e) { return '' } };
+  const fmtDay = iso => { try { return new Date(iso).toLocaleDateString(window.TR && window.TR.lang === 'pt' ? 'pt-BR' : undefined, { day: 'numeric', month: 'short' }) } catch (e) { return '' } };
   // Codes: ignore case, spaces and dashes; O means 0 and I/L mean 1 after the 3-letter role label. Shown as JDG-7K2M-Q9XR.
   const normCode = v => { v = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return v.length === 11 ? v.slice(0, 3) + v.slice(3).replace(/O/g, '0').replace(/[IL]/g, '1') : v };
   const fmtCode = c => c && c.length === 11 ? c.slice(0, 3) + '-' + c.slice(3, 7) + '-' + c.slice(7) : c;
@@ -342,6 +342,11 @@
 #wfGate .hint{font-size:13px}
 #wfGate .err{color:var(--bad);font-size:13px}
 #wfGate .err:empty{display:none}
+#wfGate .wfFields{display:grid;gap:var(--sp3)}
+#wfGate button.info{height:var(--hs);width:var(--hs);padding:0}
+#wfGate .wfFields[hidden]{display:none}
+#wfGate label.wfPwL{display:flex;align-items:center;gap:var(--sp1)}
+#wfGate .wfSeg button{height:var(--h);line-height:var(--h);font-size:15px}
 #wfGate .back{justify-self:start;height:var(--hs);padding:0 var(--sp3)}
 #wfGate .wfTop{display:flex;justify-content:space-between;align-items:center;gap:var(--sp2)}
 #wfGate .lsw button{height:var(--hs);padding:0 var(--sp2)}
@@ -432,7 +437,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
   }
 
   function joinBox() {
-    const inp = el('input', { id: 'wfCode', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'JDG-7K2M-Q9XR', required: true });
+    const inp = el('input', { id: 'wfCode', 'aria-label': 'Access code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'JDG-7K2M-Q9XR', required: true });
     const err = el('p', { class: 'err', role: 'alert' });
     const go = el('button', { type: 'submit', class: 'wfPri', text: 'Join' });
     return el('form', { class: 'box', on: { submit: async e => {
@@ -441,12 +446,13 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     } } },
       el('h2', { text: 'Join with your code' }),
       el('p', { class: 'hint', text: 'Judges, crew and contestants: the host sends you a code on Discord.' }),
-      el('label', { for: 'wfCode', text: 'Access code' }),
       el('div', { class: 'row' }, inp, go), err);
   }
 
+  // W1: two buttons first; the name and password open under the one you press. W2: one-line password help, the full warning in an (i).
+  const INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
   function orgBox() {
-    let mode = 'new';
+    let mode = null;
     const name = el('input', { id: 'wfOrg', autocomplete: 'organization', maxlength: 40, required: true, placeholder: 'Your clan or community' });
     const pw = pwField('wfPw', 'new-password');
     const hint = el('p', { class: 'hint' });
@@ -455,28 +461,32 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     const seg = el('div', { class: 'wfSeg', role: 'group', 'aria-label': 'Hosts' });
     const opts = [['new', 'Start an organization'], ['in', 'Sign in']].map(([v, t]) => el('button', { type: 'button', 'aria-pressed': 'false', text: t, on: { click: () => set(v) } }));
     seg.append(...opts);
+    const tip = el('button', { type: 'button', class: 'info', 'aria-label': 'About the password', 'aria-expanded': 'false', 'data-tip': 'You become its host. Use at least 8 characters, and keep the password safe: it can\u2019t be recovered, and anyone who has it is a host.' });
+    tip.innerHTML = INFO;
+    const fields = el('div', { class: 'wfFields', hidden: true },
+      el('label', { for: 'wfOrg', text: 'Organization name' }), name,
+      el('label', { class: 'wfPwL', for: 'wfPw' }, el('span', { text: 'Password' }), tip), pw, hint,
+      el('div', { class: 'row' }, go), err);
     function set(v) {
-      mode = v; err.textContent = '';
+      mode = v; err.textContent = ''; fields.hidden = false;
       opts.forEach((b, i) => b.setAttribute('aria-pressed', (i === 0) === (v === 'new')));
       go.textContent = v === 'new' ? 'Create' : 'Sign in';
       pw.querySelector('input').setAttribute('autocomplete', v === 'new' ? 'new-password' : 'current-password');
+      tip.hidden = v !== 'new';
       hint.textContent = v === 'new'
-        ? 'You become its host. Use at least 8 characters, and keep the password safe: it can\u2019t be recovered, and anyone who has it is a host.'
+        ? 'At least 8 characters. It can\u2019t be recovered.'
         : 'Use the organization name and password you chose when you started it.';
+      name.focus();
     }
-    set('new');
     return el('form', { class: 'box', on: { submit: async e => {
-      e.preventDefault(); err.textContent = ''; go.disabled = true;
+      e.preventDefault(); if (!mode) return; err.textContent = ''; go.disabled = true;
       try {
         const r = await rpc(mode === 'new' ? 'wf_new_org' : 'wf_sign_in', { p_name: name.value, p_password: pw.querySelector('input').value });
         upsert({ k: r.key, m: 'org', org: r.org, ev: '' });
         useKey(r.key, 'org');
       } catch (x) { err.textContent = x.message; go.disabled = false }
     } } },
-      el('h2', { text: 'Hosts' }), seg,
-      el('label', { for: 'wfOrg', text: 'Organization name' }), name,
-      el('label', { for: 'wfPw', text: 'Password' }), pw, hint,
-      el('div', { class: 'row' }, go), err);
+      el('h2', { text: 'Hosts' }), seg, fields);
   }
 
   function gate(kind, detail) {
