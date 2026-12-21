@@ -156,12 +156,12 @@
       }
     }
     res.docs.forEach(x => { if (apply(x.c, x.i, x.d, x.r)) changed.add(x.c) });
-    since = Math.max(since, res.rev || 0); expires = res.expires; orgName = res.org || ''; lostTry = 0;
+    since = Math.max(since, res.rev || 0); expires = res.expires; orgName = res.org || ''; document.documentElement.dataset.wfOrg = orgName; lostTry = 0;
     const accNow = JSON.stringify(res.me && res.me.acc || null), accWas = JSON.stringify(acc);
     if (res.me) acc = res.me.acc || null;
     if (loaded && accNow !== accWas) forceFull = true;  // new roles or powers can show more (codes for a co-host): fetch everything again
     if (!VIEW && (!loaded || accNow !== accWas || changed.has('people') || changed.has('events') || changed.has('runs'))) describe(res.me || {});
-    if (!loaded) { loaded = true; resolveDb(db); if (!VIEW) addObs() } else changed.forEach(emit);
+    if (!loaded) { loaded = true; resolveDb(db); if (!VIEW) { addObs(); addChk() } } else changed.forEach(emit);
     mine.update();
     setTimeout(() => obsShow(), 50);
   }
@@ -372,7 +372,7 @@ body.hosted header .brand[data-wf]{cursor:pointer;border-radius:var(--r1)}
 body.hosted header .brand[data-wf]:hover{color:var(--cyan)}
 body.hosted header .brand[data-wf]:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
 #wfAddL{display:block;font-size:13px;color:var(--dim);font-weight:600;margin-bottom:var(--sp1)}
-#wfObs{display:grid;gap:var(--sp1);margin:var(--sp2) 0 var(--sp3);max-width:720px}
+#wfObs,#wfChk{display:grid;gap:var(--sp1);margin:var(--sp2) 0 var(--sp3);max-width:720px}
 #wfObs .wfObsL{font-size:13px;color:var(--dim);font-weight:600}
 #wfObs .wfObsR{display:flex;gap:var(--sp2);flex-wrap:wrap}
 #wfObs input{flex:1 1 280px;min-width:0;height:var(--h);font-size:13px}
@@ -523,7 +523,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     if (!keys().length) g.querySelector('#wfCode')?.focus(); else (back || g.querySelector('.go,button'))?.focus();
   }
 
-  // ---------- inside the app: the keys on this device sit at the top of My role
+  // ---------- inside the app: the keys on this device sit at the bottom of My role
   const mine = { update() {} };
   function addMine() {
     const sec = document.querySelector('[data-view="role"] section'), form = document.getElementById('codeF');
@@ -534,8 +534,8 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       const list = keyList(x => useKey(x.k, x.m));
       box.replaceChildren(el('span', { class: 'lbl', text: 'On this device' }), list || el('span', {}));
     };
-    sec.prepend(box);
-    form.before(el('label', { id: 'wfAddL', for: 'codeIn', text: 'Got another code? Add it here' }));
+    // M3 (Dec 21): "On this device" and "Got another code?" sit at the bottom of My role
+    form.before(box, el('label', { id: 'wfAddL', for: 'codeIn', text: 'Got another code? Add it here' }));
     // The app's code box asks the server instead of looking codes up on this screen.
     document.addEventListener('submit', async e => {
       if (e.target.id !== 'codeF') return;
@@ -570,6 +570,56 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     obsShow = show;  inp.addEventListener('focus', show);
     show();
     rpc('wf_view_key', { p_key: KEY, p_new: false }).then(r => { vk = r.key; show() }, e => { inp.value = e.message });
+  }
+
+  // ---------- Stream setup: the check-in code for Streamer.bot (!here / !checkin in Twitch chat). Hosts and co-hosts; empty #wfChk slot.
+  function addChk() {
+    const slot = document.getElementById('wfChk');
+    if (!slot || slot.dataset.wf) return; slot.dataset.wf = '1';
+    if (!me || !isCoKey({ m: me.m, acc })) { slot.replaceChildren(el('p', { class: 'muted', text: 'Ask the host for the check-in code.' })); return }
+    let ck = '';
+    const q = s => JSON.stringify(String(s));
+    const code = () => {
+      const ev = document.getElementById('evpick')?.value || '';
+      return [
+        'using System;', 'using System.Net.Http;', 'using System.Text;', '',
+        '// Tenno Runway check-in for !here and !checkin Name. Keep it private: the key lets anyone check people in.',
+        'public class CPHInline', '{', '    public bool Execute()', '    {',
+        '        string url = ' + q(CFG.url.replace(/\/+$/, '') + '/rest/v1/rpc/wf_checkin') + ';',
+        '        string apiKey = ' + q(CFG.key) + ';',
+        '        string key = ' + q(ck) + ';',
+        '        string ev = ' + q(ev) + ';',
+        '        CPH.TryGetArg("user", out string user);',
+        '        CPH.TryGetArg("command", out string cmd);',
+        '        CPH.TryGetArg("rawInput", out string raw);',
+        '        string name = (cmd == "!checkin" && !string.IsNullOrWhiteSpace(raw)) ? raw.Trim() : user;',
+        '        string body = "{\\"p_key\\":" + J(key) + ",\\"p_ev\\":" + J(ev) + ",\\"p_name\\":" + J(name) + ",\\"p_by\\":" + J(user) + "}";',
+        '        using (var http = new HttpClient())',
+        '        {',
+        '            var req = new HttpRequestMessage(HttpMethod.Post, url);',
+        '            req.Headers.Add("apikey", apiKey);',
+        '            if (apiKey.StartsWith("eyJ")) req.Headers.Add("Authorization", "Bearer " + apiKey);',
+        '            req.Content = new StringContent(body, Encoding.UTF8, "application/json");',
+        '            string res = http.SendAsync(req).Result.Content.ReadAsStringAsync().Result;',
+        '            if (res.Contains("\\"already\\"")) CPH.SendMessage(name + " is already checked in.");',
+        '            else if (res.Contains("\\"ok\\"")) CPH.SendMessage(name + " is checked in. See you on the runway!");',
+        '            else if (res.Contains("not_found")) CPH.SendMessage("@" + user + " " + name + " is not on the contest list. Ask a mod.");',
+        '        }',
+        '        return true;',
+        '    }',
+        '    static string J(string s) { return "\\"" + (s ?? "").Replace("\\\\", "\\\\\\\\").Replace("\\"", "\\\\\\"") + "\\""; }',
+        '}'].join('\n');
+    };
+    const cp = el('button', { type: 'button', class: 'pri', text: 'Copy check-in code', on: { click: async () => {
+      if (!ck) return; try { await navigator.clipboard.writeText(code()); toast('Check-in code copied: paste it in Execute C# Code') } catch (e) { toast('Copy blocked, select the text instead') }
+    } } });
+    const nw = el('button', { type: 'button', text: 'New key', title: 'Make a new check-in key; the old code stops working', on: { click: () => {
+      const doIt = async () => { try { ck = (await rpc('wf_checkin_key', { p_key: KEY, p_new: true })).key; toast('New check-in key ready. Copy the code into Streamer.bot again.') } catch (e) { toast(e.message) } };
+      typeof window.ask === 'function' ? window.ask('Make a new check-in key?', 'The old code stops working, so Streamer.bot needs the new one.', '', doIt, false) : (confirm(T('Make a new check-in key?') + ' ' + T('The old code stops working, so Streamer.bot needs the new one.')) && doIt());
+    } } });
+    slot.replaceChildren(el('label', { class: 'wfObsL', text: 'Check-in code for Streamer.bot (private: it holds the event\'s check-in key)' }), el('div', { class: 'row wfObsR' }, cp, nw),
+      el('span', { class: 't', text: 'The code is for the event picked at the top. Copy it again for another event.' }));
+    rpc('wf_checkin_key', { p_key: KEY, p_new: false }).then(r => { ck = r.key }, e => toast(e.message));
   }
 
   // The Tenno Runway name in the top bar opens the start page (join with another code, switch or start an organization).

@@ -27,3 +27,7 @@ How people get in:
 - The database checks every save, not only the app: each code can change only what its roles' pages (My role > What each role sees)
   and its extra powers allow. A judge saves only their own scores, never in a locked category or one they enter.
   Nobody changes their own roles or names. Hosts and co-hosts see the codes and the Audit log; others don't.
+- Check-in: contestants check themselves in under My role; ushers and queue helpers (unless the host turns it off) and anyone with the Check-in power
+  can mark people Here. From Twitch chat, `!here` checks in the chatter (Twitch name = in-game name) and mods can type `!checkin Name`:
+  Stream setup > Streamer.bot has a ready-made C# code with the event's private check-in key (New key cancels the old one).
+  The database checks this too (wf_checkin_key, wf_checkin, column wf_rooms.chk): re-run `supabase-setup.sql` after this update.
