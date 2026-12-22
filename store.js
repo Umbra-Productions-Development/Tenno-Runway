@@ -556,7 +556,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     if (!me || !isCoKey({ m: me.m, acc })) { slot.append(el('p', { class: 'muted', text: 'Ask the host for the overlay link.' })); return }
     let vk = '';
     const inp = el('input', { readonly: true, 'aria-label': 'Overlay link for OBS', on: { focus: e => e.target.select() } });
-    const link = () => { const ev = document.getElementById('evpick')?.value || '', f = document.getElementById('ovForS')?.value || ''; return location.origin + location.pathname + '?view=' + vk + (ev ? '&ev=' + encodeURIComponent(ev) : '') + (f ? '&for=' + encodeURIComponent(f) : '') + '#overlay-clear' };
+    const link = () => { const ev = document.getElementById('evpick')?.value || '', f = document.getElementById('ovForS')?.value || ''; return location.origin + location.pathname + '?view=' + vk + (ev ? '&ev=' + encodeURIComponent(ev) : '') + (f ? '&for=' + encodeURIComponent(f) : '') + (window.TR ? '&lang=' + window.TR.lang : '') + '#overlay-clear' };
     const show = () => { inp.value = vk ? link() : 'Loading\u2026' };
     const cp = el('button', { type: 'button', class: 'pri', text: 'Copy', on: { click: async () => {
       if (!vk) return; try { await navigator.clipboard.writeText(link()); toast('Overlay link copied: paste it in an OBS Browser Source') } catch (e) { inp.select(); toast('Copy blocked, select the link instead') }
@@ -590,20 +590,34 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
         '        string key = ' + q(ck) + ';',
         '        string ev = ' + q(ev) + ';',
         '        CPH.TryGetArg("user", out string user);',
+        '        CPH.TryGetArg("userName", out string login);  // the Twitch login: always plain letters, even when the display name is not',
         '        CPH.TryGetArg("command", out string cmd);',
         '        CPH.TryGetArg("rawInput", out string raw);',
-        '        string name = (cmd == "!checkin" && !string.IsNullOrWhiteSpace(raw)) ? raw.Trim() : user;',
+        '        bool other = (cmd ?? "").Trim().Equals("!checkin", StringComparison.OrdinalIgnoreCase);',
+        '        if (other && string.IsNullOrWhiteSpace(raw)) { CPH.SendMessage("Type the in-game name too: !checkin Name"); return true; }',
+        '        string name = other ? raw.Trim().TrimStart(\'@\') : (string.IsNullOrEmpty(login) ? user : login);',
         '        string body = "{\\"p_key\\":" + J(key) + ",\\"p_ev\\":" + J(ev) + ",\\"p_name\\":" + J(name) + ",\\"p_by\\":" + J(user) + "}";',
-        '        using (var http = new HttpClient())',
+        '        string res;',
+        '        try',
         '        {',
-        '            var req = new HttpRequestMessage(HttpMethod.Post, url);',
-        '            req.Headers.Add("apikey", apiKey);',
-        '            if (apiKey.StartsWith("eyJ")) req.Headers.Add("Authorization", "Bearer " + apiKey);',
-        '            req.Content = new StringContent(body, Encoding.UTF8, "application/json");',
-        '            string res = http.SendAsync(req).Result.Content.ReadAsStringAsync().Result;',
-        '            if (res.Contains("\\"already\\"")) CPH.SendMessage(name + " is already checked in.");',
-        '            else if (res.Contains("\\"ok\\"")) CPH.SendMessage(name + " is checked in. See you on the runway!");',
-        '            else if (res.Contains("not_found")) CPH.SendMessage("@" + user + " " + name + " is not on the contest list. Ask a mod.");',
+        '            using (var http = new HttpClient())',
+        '            {',
+        '                var req = new HttpRequestMessage(HttpMethod.Post, url);',
+        '                req.Headers.Add("apikey", apiKey);',
+        '                if (apiKey.StartsWith("eyJ")) req.Headers.Add("Authorization", "Bearer " + apiKey);',
+        '                req.Content = new StringContent(body, Encoding.UTF8, "application/json");',
+        '                res = http.SendAsync(req).Result.Content.ReadAsStringAsync().Result;',
+        '            }',
+        '        }',
+        '        catch (Exception e) { res = e.GetBaseException().Message; }',
+        '        string who = other ? name : user;',
+        '        if (res.Contains("\\"already\\"")) CPH.SendMessage(who + " is already checked in.");',
+        '        else if (res.Contains("\\"ok\\"")) CPH.SendMessage(who + " is checked in. See you on the runway!");',
+        '        else if (res.Contains("not_found")) CPH.SendMessage("@" + user + " " + who + " is not on the contest list. Ask a mod.");',
+        '        else',
+        '        {',
+        '            CPH.LogWarn("Tenno Runway check-in failed: " + res);',
+        '            CPH.SendMessage("@" + user + (res.Contains("slow_down") ? " too many check-ins right now, try again in a minute." : " check-in did not work. Ask a mod."));',
         '        }',
         '        return true;',
         '    }',

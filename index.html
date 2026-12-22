@@ -139,9 +139,11 @@ window.TR_PTP.unshift(["1 calls? left", "1 chamada restante"],["Judges are votin
 // Flagged looks lose their scores (Dec 22)
 Object.assign(window.TR_PT,{"Their scores don't count until you let the look pass.": "As notas não contam até você deixar o visual passar.", "The look is fine: its scores count": "O visual está certo: as notas contam", "Disqualify": "Desclassificar", "No score in this category. You can still let it pass later": "Sem nota nesta categoria. Você ainda pode deixar passar depois", "Disqualified by rule break": "Desclassificação por infração", "disqualified by rule break": "desclassificação por infração", "Rule break: scores on hold": "Infração: notas suspensas", "Disqualified": "Desclassificado", "Under review": "Em análise", "You have no score in this category.": "Você não tem nota nesta categoria.", "Your scores don't count for now.": "Suas notas não contam por enquanto.", "Judge scores missing or a rule break to decide": "Faltam notas de jurados ou há infração para decidir", "1 rule break to decide": "1 infração para decidir", "the first look counts": "vale o primeiro visual"});
 window.TR_PTP.unshift(["(\\d+) rule breaks to decide", "$1 infrações para decidir"],["(.+): the look passes and its scores count", "$1: o visual passa e as notas contam"],["(.+) is disqualified by rule break in (.+)", "$1: desclassificação por infração em $2"],["(.+) did not come back: disqualified by rule break", "$1 não voltou: desclassificação por infração"],["(.+) did not come back in (.+): disqualified by rule break", "$1 não voltou em $2: desclassificação por infração"],["Disqualified (.+) in (.+): rule break", "Desclassificou $1 em $2: infração"],["Let the flagged look of (.+) pass in (.+): its scores count", "Deixou passar o visual marcado de $1 em $2: as notas contam"]);
+// Stream setup steps (Dec 22)
+Object.assign(window.TR_PT,{"> Who's where, pick Discord update and paste it into the contest channel. Use it for the start, after each category, and for the final standings.": "> Quem está onde, escolha Atualização no Discord e cole no canal do concurso. Use no início, depois de cada categoria e para a classificação final.", "Posts \"Now on stage: Name\", waits 15 s, posts a screenshot.": "Posta \"Now on stage: Nome\", espera 15 s e posta uma captura de tela.", "!here and !checkin": "!here e !checkin", "settings >": "configurações >", ", press": ", aperte", "Create Webhook": "Criar webhook", "(or": "(ou", "), name it, then": "), dê um nome e depois", ", unzip it to a folder you keep (not OneDrive or Google Drive), and open": ", descompacte numa pasta que você vai manter (fora do OneDrive e do Google Drive) e abra o", "normally, not as administrator.": "normalmente, não como administrador.", "Platforms > Twitch > Accounts, press": "em Platforms > Twitch > Accounts, aperte", "under Broadcaster Account and allow access. The Bot Account is optional: with one, chat replies come from it.": "em Broadcaster Account e autorize o acesso. A Bot Account é opcional: com ela, as respostas no chat saem por essa conta.", "OBS (28 or newer):": "OBS (28 ou mais novo):", "while off air, open Tools > WebSocket Server Settings, tick": "fora do ar, abra Ferramentas > Configurações do servidor WebSocket, marque", "Enable WebSocket server": "Ativar servidor WebSocket", "and press": "e aperte", "Show Connect Info": "Mostrar informações da conexão", "to copy the port and password.": "para copiar a porta e a senha.", "Link the two:": "Ligue os dois:", "in Streamer.bot, Stream Apps > OBS, right-click > Add. Pick version": "no Streamer.bot, em Stream Apps > OBS, clique com o botão direito > Add. Escolha a versão", ", keep host": ", mantenha o host", ", fill in that port and password, and turn on": ", preencha essa porta e senha e ligue", ". Then right-click it > Connect.": ". Depois clique nele com o botão direito > Connect.", "Do this for each command in the table.": "Faça isto para cada comando da tabela.", "In Commands, right-click > Add. Type only the command, like": "Em Commands, clique com o botão direito > Add. Digite só o comando, como", ", without the name. Keep Mode on": ", sem o nome. Deixe Mode em", "and set Location to": "e Location em", "Under Permissions, allow the groups in the \"Who\" column. If you leave it empty, everyone can use it. Then set the cooldown.": "Em Permissions, permita os grupos da coluna \"Quem\". Se ficar vazio, qualquer pessoa pode usar. Depois defina o cooldown.", "In Actions, right-click > Add. In its Triggers, add Core > Commands >": "Em Actions, clique com o botão direito > Add. Em Triggers, adicione Core > Commands >", "and pick the command.": "e escolha o comando.", "In its Sub-Actions, add the steps listed under Actions below, in that order.": "Em Sub-Actions, adicione os passos listados em Ações abaixo, nessa ordem.", "30 s, as User Cooldown": "30 s, como User Cooldown", ": pick your main scene, and set File Path to": ": escolha sua cena principal e defina File Path como", ": paste the code below and put your webhook URL between the quotes. Press": ": cole o código abaixo e coloque a URL do webhook entre as aspas. Aperte", ", then": ", depois", ". If it can't find HttpClient, right-click in the References tab and add": ". Se ele não achar o HttpClient, clique com o botão direito na aba References e adicione", "The code is there because the built-in Discord step can't attach pictures.": "O código existe porque o passo do Discord que já vem no Streamer.bot não anexa imagens.", ": any name, your webhook URL, and content": ": qualquer nome, a URL do seu webhook e o conteúdo", "The same 4 steps as !snap, with": "Os mesmos 4 passos do !snap, com", ": duration 30": ": duração 30", ", so nothing is posted when Twitch can't make the clip": ", para não postar nada quando a Twitch não consegue criar o clipe", "In its True group,": "No grupo True,", "with content": "com o conteúdo", "Make one action and give it both commands as triggers.": "Crie uma ação só e coloque os dois comandos como gatilhos.", ": paste the check-in code, then press": ": cole o código de chegada e aperte", ", as in !snap.": ", como no !snap.", "It marks the contestant Here in the app, writes a line in Audit and answers in chat. Discord check-in comes later.": "Ele marca o participante como Aqui no app, escreve uma linha na Auditoria e responde no chat. A chegada pelo Discord vem depois.", "Test it": "Teste", "Go live on a test channel and type each command from a mod account. The channel owner skips permissions and cooldowns, so that account doesn't test them. If something fails, open the newest file in the": "Abra uma live num canal de teste e digite cada comando com uma conta de mod. O dono do canal ignora permissões e cooldowns, então essa conta não serve para testá-los. Se algo falhar, abra o arquivo mais novo da pasta", "folder next to": "que fica ao lado do", ": the codes above write lines there that start with \"Tenno Runway\".": ": os códigos acima escrevem ali linhas que começam com \"Tenno Runway\".", "The check-in code in Streamer.bot is the one for tonight's event": "O código de chegada no Streamer.bot é o do evento de hoje", "Pick the event in the top bar and who the overlay is for, then press": "Escolha o evento na barra do topo e para quem é o overlay, depois aperte", "on the overlay link. Each event has its own link.": "no link do overlay. Cada evento tem o seu link.", "In OBS, press": "No OBS, aperte", "under Sources and pick": "em Fontes e escolha", ". Paste the link as the URL, and set Width 1920 and Height 1080.": ". Cole o link como URL e defina Largura 1920 e Altura 1080.", "Drag the source above your game capture in the list. If it doesn't fill the screen, right-click it > Transform >": "Arraste a fonte para cima da captura do jogo na lista. Se ela não preencher a tela, clique com o botão direito nela > Transformar >", "Fit to screen": "Ajustar à tela", ". The background is already see-through.": ". O fundo já é transparente.", "If it looks frozen or out of date, open the source's Properties and press": "Se parecer travado ou desatualizado, abra as Propriedades da fonte e aperte", "Refresh cache of current page": "Atualizar o cache da página atual"});
 {// ---- I18N: Portuguese (pt-BR) on top of the English app. Exact UI strings from TR_PT, numbers and names through TR_PTP patterns.
 // The app code stays English; this swaps what is shown (text, placeholder, title, aria-label). Names, categories and items people typed are never in the list, so they stay as typed.
-let L='';try{L=localStorage.getItem('tr-lang')||''}catch(e){}
+let L='';try{const q=new URLSearchParams(location.search);L=(q.get('view')&&(q.get('lang')||'').match(/^(en|pt)$/)?.[1])||localStorage.getItem('tr-lang')||''}catch(e){}  // an OBS overlay link carries the language (&lang=)
 if(!L)L=/^pt/i.test(navigator.language||'')?'pt':'en';
 window.TR={lang:L,set(l){try{localStorage.setItem('tr-lang',l)}catch(e){}location.reload()},t:s=>s};
 if(L==='pt'){
@@ -712,9 +714,10 @@ ul.ll li.sub{display:block;font-weight:400}
     <p class="muted">Use an OBS Browser Source with the overlay link below. The link can only show the overlay: it can't change anything.</p>
     <div id="wfObs"></div>
     <ol>
-      <li>Pick the event in the top bar, then press <b>Copy</b> on the overlay link.</li>
-      <li>In OBS, add a <b>Browser</b> source, paste the link as the URL, and set Width 1920 and Height 1080.</li>
-      <li>The background is see-through, so no Chroma Key is needed. Put the source above your game capture.</li>
+      <li>Pick the event in the top bar and who the overlay is for, then press <b>Copy</b> on the overlay link. Each event has its own link.</li>
+      <li>In OBS, press <b>+</b> under Sources and pick <b>Browser</b>. Paste the link as the URL, and set Width 1920 and Height 1080.</li>
+      <li>Drag the source above your game capture in the list. If it doesn't fill the screen, right-click it &gt; Transform &gt; <b>Fit to screen</b>. The background is already see-through.</li>
+      <li>If it looks frozen or out of date, open the source's Properties and press <b>Refresh cache of current page</b>.</li>
       <li>If the link ever leaks, press <b>New link</b>: the old one stops working, so paste the new one in OBS.</li>
     </ol>
     <p class="muted">The top 3 stays hidden while "Hide scores from the audience view" is on under Run the show &gt; gear &gt; Live switches.</p>
@@ -724,29 +727,42 @@ ul.ll li.sub{display:block;font-weight:400}
       <li><b>Copy for Discord:</b> under <a href="#run">Run the show</a> &gt; Who's where, pick Discord update and paste it into the contest channel. Use it for the start, after each category, and for the final standings.</li>
       <li><b>Streamer.bot commands:</b> mods type a command in Twitch chat and the post goes to Discord. Use these for live moments.</li>
     </ul>
-    <p><b>Make the webhook (2 min):</b> in Discord, open the contest channel's settings &gt; <b>Integrations</b> &gt; <b>Webhooks</b> &gt; <b>New Webhook</b>, name it, then <b>Copy Webhook URL</b>. You need the Manage Webhooks permission. Keep the URL private: anyone who has it can post in that channel.</p>
+    <p><b>Make the webhook (2 min):</b> in Discord, open the contest channel's settings &gt; <b>Integrations</b> &gt; <b>Webhooks</b>, press <b>Create Webhook</b> (or <b>New Webhook</b>), name it, then <b>Copy Webhook URL</b>. You need the Manage Webhooks permission. Keep the URL private: anyone who has it can post in that channel.</p>
   </div></details>
   <details class="sgstep"><summary><span class="sgn">3</span><span class="sgt"><b>Streamer.bot</b><small>Posts to Discord from chat commands, makes Twitch clips, posts screenshots</small></span><span class="sgm">The streaming PC · About 45 min, once</span></summary><div class="sgb">
     <p class="muted">A free Windows app on the streaming PC. Test everything on a private stream first.</p>
     <h4>Install and connect</h4>
     <ol>
-      <li>Download it from <a href="https://streamer.bot" target="_blank" rel="noopener">streamer.bot</a>, unzip it to a folder you keep, and run it.</li>
-      <li><b>Twitch:</b> Platforms &gt; Twitch &gt; Accounts, connect the broadcaster account.</li>
-      <li><b>OBS:</b> in OBS, Tools &gt; WebSocket Server Settings, turn the server on, copy the port and password. In Streamer.bot, Stream Apps &gt; OBS Studio, add <code>127.0.0.1</code> with that port and password, and turn on Auto Connect.</li>
-      <li>Make a folder for screenshots, for example <code>C:\FashionFrame\shots</code>.</li>
+      <li>Download it from <a href="https://streamer.bot" target="_blank" rel="noopener">streamer.bot</a>, unzip it to a folder you keep (not OneDrive or Google Drive), and open <code>Streamer.bot.exe</code> normally, not as administrator.</li>
+      <li><b>Twitch:</b> Platforms &gt; Twitch &gt; Accounts, press <b>Login</b> under Broadcaster Account and allow access. The Bot Account is optional: with one, chat replies come from it.</li>
+      <li><b>OBS (28 or newer):</b> while off air, open Tools &gt; WebSocket Server Settings, tick <b>Enable WebSocket server</b> and press <b>Show Connect Info</b> to copy the port and password.</li>
+      <li><b>Link the two:</b> in Streamer.bot, Stream Apps &gt; OBS, right-click &gt; Add. Pick version <code>v5.x</code>, keep host <code>127.0.0.1</code>, fill in that port and password, and turn on <b>Auto Connect on Startup</b> and <b>Reconnect on Disconnect</b>. Then right-click it &gt; Connect.</li>
+      <li>Make a folder for screenshots, for example <code>C:\TennoRunway\shots</code>.</li>
     </ol>
     <h4>Commands</h4>
-    <p class="muted">Make each under Commands, then an action under Actions with the trigger Core &gt; Commands &gt; Command Triggered. Give each a cooldown.</p>
+    <p class="muted">Do this for each command in the table.</p>
+    <ol>
+      <li>In Commands, right-click &gt; Add. Type only the command, like <code>!onstage</code>, without the name. Keep Mode on <b>Basic</b> and set Location to <b>Start</b>.</li>
+      <li>Under Permissions, allow the groups in the "Who" column. If you leave it empty, everyone can use it. Then set the cooldown.</li>
+      <li>In Actions, right-click &gt; Add. In its Triggers, add Core &gt; Commands &gt; <b>Command Triggered</b> and pick the command.</li>
+      <li>In its Sub-Actions, add the steps listed under Actions below, in that order.</li>
+    </ol>
     <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>Who</th><th>Cooldown</th><th>What it does</th></tr></thead><tbody>
       <tr><td><code>!onstage Name</code></td><td>Mods</td><td>10 s</td><td>Posts "Now on stage: Name", waits 15 s, posts a screenshot. The app can copy this line for you each time you call someone (Run the show &gt; gear &gt; Live switches).</td></tr>
       <tr><td><code>!clip</code></td><td>Mods and VIPs</td><td>60 s</td><td>Makes a 30 s Twitch clip and posts the link. Only works while live.</td></tr>
       <tr><td><code>!snap</code></td><td>Mods</td><td>15 s</td><td>Posts a screenshot of the stream</td></tr>
-      <tr><td><code>!here</code></td><td>Everyone</td><td>30 s per user</td><td>Checks the chatter in. Their Twitch name has to match their in-game name (case, spaces and _ don't matter).</td></tr>
+      <tr><td><code>!here</code></td><td>Everyone</td><td>30 s, as User Cooldown</td><td>Checks the chatter in. Their Twitch name has to match their in-game name (case, spaces and _ don't matter).</td></tr>
       <tr><td><code>!checkin Name</code></td><td>Mods</td><td>2 s</td><td>Checks someone in by their in-game name, for names that differ on Twitch.</td></tr>
     </tbody></table></div>
     <h4>Actions</h4>
-    <p><b>!clip:</b> Twitch &gt; Channel &gt; <b>Create Clip</b> (duration 30), then Integrations &gt; Discord &gt; <b>Basic Webhook</b> with the webhook URL and content <code>New clip from %user%: %createClipUrl%</code>.</p>
-    <p><b>!snap:</b> OBS Studio &gt; <b>Take Screenshot</b> of your main scene to <code>C:\FashionFrame\shots\%filedatetime%.png</code>, then Core &gt; <b>Delay</b> 1000 ms, then Core &gt; Arguments &gt; <b>Set Argument</b> <code>caption</code> = <code>Snapshot from the stage</code>, then Core &gt; C# &gt; <b>Execute C# Code</b> with the code below. In its References tab add <code>System.Net.Http.dll</code>. The built-in Discord sub-action can't attach files, so this script does.</p>
+    <p><b>!snap</b></p>
+    <ol>
+      <li>OBS Studio &gt; <b>Take Screenshot</b>: pick your main scene, and set File Path to <code>C:\TennoRunway\shots\%filedatetime%.png</code></li>
+      <li>Core &gt; <b data-notr>Delay</b>: 1000 ms</li>
+      <li>Core &gt; Arguments &gt; <b>Set Argument</b>: <code>caption</code> = <code>Snapshot from the stage</code></li>
+      <li>Core &gt; C# &gt; <b>Execute C# Code</b>: paste the code below and put your webhook URL between the quotes. Press <b>Find Refs</b>, then <b>Save and Compile</b>. If it can't find HttpClient, right-click in the References tab and add <code>System.Net.Http.dll</code>.</li>
+    </ol>
+    <p class="muted">The code is there because the built-in Discord step can't attach pictures.</p>
     <details class="sgcode"><summary>Show code</summary><button type="button" class="sgcopy" data-sgcopy="sgCs">Copy code</button><pre id="sgCs">using System;
 using System.IO;
 using System.Net.Http;
@@ -756,28 +772,53 @@ public class CPHInline
     public bool Execute()
     {
         string hook = "PASTE_YOUR_WEBHOOK_URL_HERE";
-        if (!CPH.TryGetArg("screenshotFile", out string file) || !File.Exists(file)) return false;
+        if (!CPH.TryGetArg("screenshotFile", out string file) || !File.Exists(file))
+        {
+            CPH.LogWarn("Tenno Runway: no screenshot found. Check the scene and the folder.");
+            return false;
+        }
         CPH.TryGetArg("caption", out string caption);
         using (var http = new HttpClient())
         using (var form = new MultipartFormDataContent())
         {
             form.Add(new StringContent(caption ?? ""), "content");
             form.Add(new ByteArrayContent(File.ReadAllBytes(file)), "files[0]", Path.GetFileName(file));
-            return http.PostAsync(hook, form).Result.IsSuccessStatusCode;
+            var res = http.PostAsync(hook, form).Result;
+            if (!res.IsSuccessStatusCode) CPH.LogWarn("Tenno Runway: Discord answered " + (int)res.StatusCode + ". Check the webhook URL.");
+            return res.IsSuccessStatusCode;
         }
     }
 }</pre></details>
-    <p><b>!here and !checkin:</b> one action for both commands: Core &gt; C# &gt; <b>Execute C# Code</b> with the check-in code (References tab: <code>System.Net.Http.dll</code>). It marks the contestant Here in the app, writes a line in Audit and answers in chat. Discord check-in comes later.</p>
+    <p><b>!onstage</b></p>
+    <ol>
+      <li>Integrations &gt; Discord &gt; <b>Basic Webhook</b>: any name, your webhook URL, and content <code>Now on stage: **%rawInput%**</code></li>
+      <li>Core &gt; <b data-notr>Delay</b>: 15000 ms</li>
+      <li>The same 4 steps as !snap, with <code>caption</code> = <code>%rawInput% on stage</code></li>
+    </ol>
+    <p><b>!clip</b></p>
+    <ol>
+      <li>Twitch &gt; Channel &gt; <b>Create Clip</b>: duration 30</li>
+      <li>Core &gt; Logic &gt; <b>If / Else</b>: <code>%createClipSuccess%</code> Equals <code>True</code>, so nothing is posted when Twitch can't make the clip</li>
+      <li>In its True group, <b>Basic Webhook</b> with content <code>New clip from %user%: %createClipUrl%</code></li>
+    </ol>
+    <p><b>!here and !checkin</b></p>
+    <ol>
+      <li>Make one action and give it both commands as triggers.</li>
+      <li>Core &gt; C# &gt; <b>Execute C# Code</b>: paste the check-in code, then press <b>Find Refs</b> and <b>Save and Compile</b>, as in !snap.</li>
+    </ol>
     <div id="wfChk"><p class="muted">On the hosted site, the host copies a ready-made check-in code here, with the event's private check-in key filled in.</p></div>
-    <p><b>!onstage Name:</b> Basic Webhook with content <code>Now on stage: **%rawInput%**</code>, then Delay 15000 ms, then the same steps as !snap with caption <code>%rawInput% on stage</code>.</p>
+    <p class="muted">It marks the contestant Here in the app, writes a line in Audit and answers in chat. Discord check-in comes later.</p>
+    <h4>Test it</h4>
+    <p>Go live on a test channel and type each command from a mod account. The channel owner skips permissions and cooldowns, so that account doesn't test them. If something fails, open the newest file in the <code>logs</code> folder next to <code>Streamer.bot.exe</code>: the codes above write lines there that start with "Tenno Runway".</p>
   </div></details>
   <details class="sgstep"><summary><span class="sgn">4</span><span class="sgt"><b>Contest-night checklist</b><small>Tick each one on the night. Ticks stay on this device until the page reloads.</small></span></summary><div class="sgb">
     <ul class="sgck">
       <li><label class="ck"><input type="checkbox">Streamer.bot shows Twitch and OBS connected</label></li>
       <li><label class="ck"><input type="checkbox">Overlay Browser Source shows the right event in OBS</label></li>
-      <li><label class="ck"><input type="checkbox">A test <code>!here</code> in chat checks someone in</label></li>
+      <li><label class="ck"><input type="checkbox">The check-in code in Streamer.bot is the one for tonight's event</label></li>
+      <li><label class="ck"><input type="checkbox"><span>A test <code>!here</code> in chat checks someone in</span></label></li>
       <li><label class="ck"><input type="checkbox">Contest start posted with Copy for Discord</label></li>
-      <li><label class="ck"><input type="checkbox">A mod types <code>!onstage Name</code> as each presenter is called</label></li>
+      <li><label class="ck"><input type="checkbox"><span>A mod types <code>!onstage Name</code> as each presenter is called</span></label></li>
       <li><label class="ck"><input type="checkbox">Standings pasted after each category</label></li>
       <li><label class="ck"><input type="checkbox">Final standings pasted and pinned</label></li>
     </ul>
@@ -3382,6 +3423,7 @@ details.sgcode{position:relative;margin:var(--sp2) 0}
 details.sgcode>summary{display:inline-flex;align-items:center;height:var(--hs);padding:0 var(--sp3);border:1px solid var(--line2);border-radius:var(--r1);cursor:pointer;font-weight:600;list-style:none}
 details.sgcode>summary::-webkit-details-marker{display:none}
 details.sgcode[open]>summary{margin-bottom:var(--sp2)}
+.sgb h4{margin:var(--sp4) 0 var(--sp2)}.sgb ol+p,.sgb ul+p,.sgb .sgcode+p,.sgb ol+.scroll{margin-top:var(--sp3)}.sgb :is(td,.sgck) code{white-space:nowrap}
 details.sgcode .sgcopy{top:calc(var(--hs) + var(--sp2) + 8px)!important}
 @media(prefers-reduced-motion:reduce){details.sgstep>summary::after{transition:none}}
 /* M1, M2: Access page; each cell one icon button that cycles Hidden, View only, Can change; on a phone one role at a time */

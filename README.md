@@ -20,6 +20,7 @@ How people get in:
   Clicking "Tenno Runway" in the top bar opens it; Back to the app, Esc or the browser's Back return to the page you were on. Switching EN | PT keeps the page.
 - Stream setup (hosts) shows a read-only overlay link for an OBS Browser Source (`?view=...#overlay-clear`). It can't change anything, and New link cancels the old one.
   "Overlay for" above the link adds one card for a role (`&for=j` judges, `p` contestants, `cam` camera, `que` queue helper, `ush` usher), so each OBS source can show a different role.
+  The link also carries the language (`&lang=pt` or `en`): the overlay in OBS uses the language the page had when the link was copied.
 - One person, one code: everyone in an event with the same in-game name is one person (for example a judge who also runs camera).
   Their code opens all their roles; its 3 letters show the main one (judge, then crew, then contestant). Nobody judges a category they enter.
 - Extra powers per person (pencil next to their name on People): Times and phases, People, Run the show, Categories and item rules, Co-host
