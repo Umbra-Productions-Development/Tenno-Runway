@@ -64,12 +64,14 @@
   // A viewers' link (?show=...) is the same idea for the audience screen; its key belongs to one event and the host can turn it off.
   const SHOW = /^[a-f0-9]{32}$/.test(QS.get('show') || '') ? QS.get('show') : '';
   const VIEW = SHOW || (/^[a-f0-9]{48}$/.test(QS.get('view') || '') ? QS.get('view') : '');
+  // A sign-up link (?join=...) opens a page of its own (joinPage); whatever else this device is signed in to stays out of it.
+  const SIGN = !VIEW && /^[a-f0-9]{32}$/.test(QS.get('join') || '') ? QS.get('join') : '';
   if (SHOW) { POLL = 10000; try { if (location.hash !== '#board') history.replaceState(null, '', location.pathname + location.search + '#board') } catch (e) {} }
   if (VIEW) {
     LS.raw('fcw-role', ''); LS.raw('fcw-ev', QS.get('ev') || '');
     if (!/^#(overlay|overlay-clear|board)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search + '#overlay-clear') } catch (e) {} }
   }
-  const me = VIEW ? null : keys().find(x => x.k === activeK()) || null;
+  const me = VIEW || SIGN ? null : keys().find(x => x.k === activeK()) || null;
   const KEY = VIEW || (me ? me.k : '');
   // Tell the app who this device is before it starts (it reads these once at load).
   if (me) {
@@ -97,7 +99,26 @@
     too_big: 'This change is too large to save.',
     event_full: 'This organization is full (30,000 records).',
     bad_collection: 'The app tried to save something unknown.',
-    bad_id: 'The app tried to save something without a name.'
+    bad_id: 'The app tried to save something without a name.',
+    too_many: 'Too many sign-ups from this connection. Try again in an hour.',
+    bad_ign: 'Type your in-game name: 2 to 40 characters.',
+    bad_join: 'This sign-up link no longer works. Ask the host for the new one.',
+    join_off: 'Sign-ups are closed right now.',
+    join_time: 'Sign-ups are closed: the time to join is over.',
+    join_started: 'Sign-ups are closed: the show has started.',
+    join_in: 'You are already in this event.',
+    no_cats: 'Pick at least one category.',
+    vote_off: 'The audience votes are off.',
+    vote_over: 'The audience votes are closed.',
+    vote_wait: 'Voting opens with the first look on stage.',
+    vote_code: 'There is no look with that code.',
+    vote_early: 'That look has not been on stage yet.',
+    vote_self: 'You can\u2019t vote on your own look.',
+    vote_num: 'Votes go from 0 to 10, in half steps.',
+    vote_judge: 'Judges don\u2019t vote with the audience.',
+    vote_chat: 'Votes for this event are only in the chat.',
+    vote_many: 'Too many devices voted from this connection.',
+    slow_votes: 'Too many votes at once from this connection. Try again in a minute.'
   };
   async function rpc(fn, args) {
     const h = { 'Content-Type': 'application/json', apikey: CFG.key };
@@ -173,6 +194,7 @@
   async function pull(full) {
     const res = await rpc('wf_pull', { p_key: KEY, p_since: full ? 0 : since });
     if (res.sums) res.docs = res.docs.concat(res.sums.map(x => ({ ...x, c: 'sums' })));
+    if (res.aud) res.docs = res.docs.concat(res.aud);
     dbV = res.v || 1; hasRec = res.rec == null ? null : res.rec;
     // The host gave this code another role: say so, then reopen the app in the new role.
     if (!VIEW && me && me.m && res.me && res.me.m && res.me.m !== me.m) { changed_(me.m, res.me); return }
@@ -197,8 +219,8 @@
     if (!loaded) {
       loaded = true;
       for (const op of pending.values()) { const m = coll(op.coll); op.data == null ? m.delete(op.id) : m.set(op.id, clone(op.data)) }   // changes this device never got to send
-      resolveDb(db); if (!VIEW) { addObs(); addChk() }
-      if (dbV < 2 && isCoKey({ m: res.me && res.me.m, acc })) setTimeout(() => toast('The database is on an older version. Run supabase-setup.sql again in Supabase.'), 2500);
+      resolveDb(db); if (!VIEW) { addObs(); addChk(); addVote() }
+      if (dbV < 3 && isCoKey({ m: res.me && res.me.m, acc })) setTimeout(() => toast('The database is on an older version. Run supabase-setup.sql again in Supabase.'), 2500);
     } else changed.forEach(emit);
     mine.update();
     setTimeout(() => obsShow(), 50);
@@ -292,12 +314,25 @@
     }
   };
 
+  const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
+  // One random id per device, so a viewer's vote replaces their last one. It says nothing about the person.
+  function device() { let d = LS.get('wf-dev', ''); if (!/^[a-f0-9]{32}$/.test(d)) { d = hex(16); LS.set('wf-dev', d) } return d }
+  // Home screen: Chrome and Edge offer an install prompt; on an iPhone the person uses Share in Safari.
+  const alone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, ua = navigator.userAgent;
+  const inst = { kind: !alone && !VIEW && (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'ios' : '', go() {} };
+  const instShow = () => { try { if (document.body.dataset.v === 'role') window.renderRole() } catch (e) {} };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (alone || VIEW) return; inst.kind = 'prompt'; inst.go = async () => { inst.kind = ''; await e.prompt(); await e.userChoice; instShow() }; instShow() });
+  addEventListener('appinstalled', () => { inst.kind = ''; instShow() });
+
   // Extra things only the hosted app has.
   window.WF = {
     show: !!SHOW, view: !!VIEW,
     get v() { return dbV }, get offline() { return offline }, get lastPull() { return lastPull }, get expires() { return expires }, get hasRec() { return hasRec },
     waiting: path => offline && pending.has(path),                                             // saved here, not sent yet
-    link: async (ev, on) => { const r = await rpc('wf_link', { p_key: KEY, p_ev: ev, p_on: on }); return { on: r.on, url: r.key ? location.origin + location.pathname + '?show=' + r.key : '' } }
+    link: async (ev, on) => { const r = await rpc('wf_link', { p_key: KEY, p_ev: ev, p_on: on }); return { on: r.on, url: r.key ? location.origin + location.pathname + '?show=' + r.key : '' } },
+    joinKey: async (ev, nw) => location.origin + location.pathname + '?join=' + (await rpc('wf_join_key', { p_key: KEY, p_ev: ev, p_new: nw })).key,
+    vote: (kind, k, v) => rpc('wf_vote', { p_key: KEY, p_dev: device(), p_kind: kind, p_k: k, p_v: v }).then(() => { forceFull = true; clearTimeout(timer); timer = setTimeout(loop, 400) }),
+    code: KEY.length === 11 ? fmtCode(KEY) : '', inst
   };
 
   // The app asks for these exactly like it does inside Claude.
@@ -329,7 +364,7 @@
     location.replace('#' + homeOf(me && me.m));                                // opened straight on #welcome: go to this role's first page
   }
   addEventListener('hashchange', () => {
-    if (VIEW) return;
+    if (VIEW || SIGN) return;
     if (location.hash === WELCOME) { if (!startOpen()) gate('start'); return }
     if (!KEY || gone) { if (document.getElementById('wfGate')) setTimeout(() => setHash(WELCOME)); return }  // no way into the app yet: stay on the start page (after the app's own hash handling)
     if (startOpen()) document.getElementById('wfGate').remove();
@@ -437,11 +472,23 @@ body.hosted header .brand[data-wf]:focus-visible{outline:2px solid var(--cyan);o
 .wfPwC .pw button{position:absolute;right:0;top:0;width:var(--h);height:var(--h);padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border-color:transparent;color:var(--dim)}
 .wfPwC .err{margin:0;color:var(--bad);font-size:13px}.wfPwC .err:empty{display:none}.wfPwC p{margin:0}
 #wfAddL{display:block;font-size:13px;color:var(--dim);font-weight:600;margin-bottom:var(--sp1)}
-#wfObs,#wfChk{display:grid;gap:var(--sp1);margin:var(--sp2) 0 var(--sp3);max-width:720px}
+#wfObs,#wfChk,#wfVote{display:grid;gap:var(--sp1);margin:var(--sp2) 0 var(--sp3);max-width:720px}
 #wfObs .wfObsL{font-size:13px;color:var(--dim);font-weight:600}
 #wfObs .wfObsR{display:flex;gap:var(--sp2);flex-wrap:wrap}
 #wfObs input{flex:1 1 280px;min-width:0;height:var(--h);font-size:13px}
 #wfObs button{height:var(--h)}
+#wfGate .wfLb{font-size:13px;color:var(--dim);font-weight:600}
+#wfGate .wfCats{display:grid;gap:var(--sp2)}
+#wfGate .wfCat{border:1px solid var(--line2);border-radius:var(--r1);background:var(--bg)}
+#wfGate .wfCat:has(>label input:checked){border-color:var(--cyan)}
+#wfGate .wfCat>label{margin:0;display:flex;gap:var(--sp3);align-items:center;padding:var(--sp3);cursor:pointer;color:var(--ink);font-size:15px;font-weight:400}
+#wfGate .wfCat>label input{width:22px;height:22px;min-height:0;flex:none;margin:0;accent-color:var(--cyan)}
+#wfGate .wfCat>label>span{display:grid;gap:2px;min-width:0}
+#wfGate .wfCat small{color:var(--dim);font-size:13px}#wfGate .wfCat small.full{color:var(--unk)}
+#wfGate .wfCat summary{cursor:pointer;padding:0 var(--sp3) var(--sp3);font-size:14px;color:var(--cyan)}
+#wfGate .wfWear{padding:0 var(--sp3) var(--sp3);display:grid;gap:var(--sp2)}
+#wfGate .box.ok_{border-color:var(--ok)}#wfGate .wfTop .hint{color:var(--dim);font-weight:600}
+#wfGate a{color:var(--cyan)}#wfGate a.btn{color:var(--ink);justify-content:space-between}
 body.hosted #codeF[hidden]{display:flex!important}
 body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data-roleout]{display:none!important}
 `;
@@ -621,7 +668,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     else if (kind === 'setup') body = [el('div', { class: 'box' }, el('p', { text: 'Open config.js and paste your Supabase project URL and publishable key, then reload.' }), el('code', { text: "window.TENNO_RUNWAY_CONFIG = { url: 'https://\u2026.supabase.co', key: 'sb_publishable_\u2026' };" }))];
     else {
       const list = keyList(x => useKey(x.k, x.m));
-      body = [list && el('div', { class: 'box' }, el('h2', { text: 'On this device' }), list), joinBox(), orgBox()];
+      body = [...joinsLeft(), list && el('div', { class: 'box' }, el('h2', { text: 'On this device' }), list), joinBox(), orgBox()];
     }
     const back = KEY && !gone && kind === 'start' ? el('button', { type: 'button', class: 'back', text: 'Back to the app', on: { click: backToApp } }) : null;
     const lsw = window.TR && window.TR.sw ? window.TR.sw() : null;
@@ -631,6 +678,72 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     if (back) g.addEventListener('keydown', e => { if (e.key === 'Escape') backToApp() });
     document.body.append(g);
     if (!keys().length) g.querySelector('#wfCode')?.focus(); else (back || g.querySelector('.go,button'))?.focus();
+  }
+
+  // ---------- the sign-up page (?join=...): in-game name, categories, send; then it waits for the host's answer and opens the app by itself
+  const joins = () => LS.get('wf-join', {});
+  const setJoin = (k, v) => { const j = joins(); if (v) j[k] = { ...j[k], ...v }; else delete j[k]; LS.set('wf-join', j) };
+  // On the start page: requests from this device that are still waiting
+  const joinsLeft = () => { const L = Object.entries(joins()).filter(([, x]) => x.sent && Date.now() - x.sent < 30 * 864e5); return L.length ? [el('div', { class: 'box' }, el('h2', { text: 'Your sign-ups' }), ...L.map(([k, x]) => el('a', { class: 'btn', href: location.pathname + '?join=' + k }, el('span', { 'data-notr': true, text: x.name || 'Event' }), el('small', { text: 'See the answer' }))))] : [] };
+  function joinPage() {
+    addCss(); document.body.classList.add('hosted');
+    const tok = joins()[SIGN]?.tok || hex(24); setJoin(SIGN, { tok });
+    let info = null, edit = false, sig = '', t = 0, gone_ = 0, pick = new Set(joins()[SIGN].draft?.c || []), nm = joins()[SIGN].draft?.n || '';
+    const wrap = el('div', { class: 'in' }), lsw = window.TR && window.TR.sw ? window.TR.sw() : null;
+    const g = el('div', { id: 'wfGate' }, wrap); g.dataset.kind = 'join'; document.body.append(g);
+    const draft = () => setJoin(SIGN, { draft: { n: nm, c: [...pick] } });
+    const show = (h, ...body) => wrap.replaceChildren(el('div', { class: 'wfTop' }, el('span', { class: 'hint', 'data-notr': true, text: 'Tenno Runway' }), lsw), h, ...body.flat().filter(Boolean));
+    const evHead = () => { const e = info.event || {}, when = e.startAt ? new Date(e.startAt).toLocaleString(window.TR && window.TR.lang === 'pt' ? 'pt-BR' : undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : '';
+      return [el('h1', { 'data-notr': true, text: e.name || '' }), el('p', { 'data-notr': true, text: [info.org, when].filter(Boolean).join(' \u00b7 ') })] };
+    const catsOf = ids => info.cats.filter(c => ids.includes(c.d.id)).map(c => c.d);
+    const tag = d => (window.wfCat ? window.wfCat(d) : { n: d.name });
+    function form() {
+      const inp = el('input', { id: 'wfJn', maxlength: 40, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', required: true, on: { input: e => { nm = e.target.value; draft() } } }); inp.value = nm;
+      const err = el('p', { class: 'err', role: 'alert' }), max = info.event.signup?.max || {};
+      const go = el('button', { type: 'submit', class: 'wfPri', text: edit ? 'Send again' : 'Send' });
+      const tiles = info.cats.map(({ d, taken }) => {
+        const x = tag(d), left = max[d.id] ? Math.max(0, max[d.id] - taken) : null, cb = el('input', { type: 'checkbox', on: { change: e => { e.target.checked ? pick.add(d.id) : pick.delete(d.id); draft() } } }); cb.checked = pick.has(d.id);
+        const wear = el('div', { class: 'wfWear' }); if (x.html) wear.innerHTML = x.html;
+        return el('div', { class: 'wfCat' }, el('label', {}, cb, el('span', {}, el('b', { text: x.n }), el('small', { text: x.t || '' }), left == null ? null : el('small', { class: left ? '' : 'full', text: left ? left + (left === 1 ? ' place left' : ' places left') : 'Full: you go on the waiting list' }))),
+          x.html ? el('details', {}, el('summary', { text: 'See what you can wear' }), wear) : null);
+      });
+      show(...evHead(), el('form', { class: 'box', on: { submit: async e => {
+        e.preventDefault(); err.textContent = ''; const c = info.cats.map(x => x.d.id).filter(x => pick.has(x)); if (!c.length) { err.textContent = MSG.no_cats; return }
+        go.disabled = true;
+        try { await rpc('wf_join', { p_join: SIGN, p_tok: tok, p_name: inp.value, p_cats: c }); setJoin(SIGN, { sent: Date.now(), name: info.event.name }); edit = false; sig = ''; await load() } catch (x) { err.textContent = x.message; go.disabled = false }
+      } } }, el('h2', { text: 'Sign up' }), el('label', { for: 'wfJn', text: 'Your in-game name' }), inp, el('p', { class: 'hint', text: 'Exactly as it shows in Warframe, so the host can invite you.' }),
+        el('div', { class: 'wfCats', role: 'group', 'aria-label': 'Categories you want to enter' }, el('span', { class: 'wfLb', text: 'Categories you want to enter' }), tiles), err, el('div', { class: 'row' }, go, edit ? el('button', { type: 'button', text: 'Cancel', on: { click: () => { edit = false; sig = ''; draw() } } }) : null), el('p', { class: 'hint', text: 'Only the host sees this until you are accepted.' })),
+        el('p', { class: 'hint' }, el('a', { href: location.pathname + WELCOME, text: 'I have an access code' })));
+    }
+    function draw() {
+      const m = info.me, st = m && m.state, s = JSON.stringify([m, info.shut, edit, info.event.name, info.event.startAt, !m || edit ? info.cats : 0]); if (s === sig) return;
+      if (sig && (!m || edit) && document.activeElement?.closest?.('#wfGate form')) return;   // never redraw under someone's fingers
+      sig = s;
+      const mine_ = m && el('p', {}, el('b', { 'data-notr': true, text: m.ign }), ' \u00b7 ' + catsOf(m.cats || []).map(d => T(tag(d).n)).join(', '));
+      if (st === 'in' && m.code) { clearTimeout(t); const k = normCode(m.code);
+        const enter = async () => { clearTimeout(t); try { const w = await rpc('wf_who', { p_key: k }); setJoin(SIGN, null); upsert({ k, m: w.m, ev: w.ev, org: w.org || '', who: m.ign, evName: info.event.name }); LS.set('wf-active', k); location.replace(location.pathname + '#role') } catch (e) { toast(e.message); t = setTimeout(enter, 5000) } };
+        show(...evHead(), el('div', { class: 'box ok_' }, el('h2', { text: 'You\u2019re in!' }), mine_, el('p', { text: 'Your access code, for another device:' }), el('div', { class: 'wfRec', 'data-notr': true, text: fmtCode(k) }), el('div', { class: 'row' }, el('button', { type: 'button', class: 'wfPri', text: 'Open my page', on: { click: enter } }))));
+        t = setTimeout(enter, 6000); return }
+      if (st === 'in' || (st === 'gone' && gone_ < 4)) return show(...evHead(), el('div', { class: 'box' }, el('h2', { text: 'Getting you in\u2026' })));
+      if (m && !edit && (st === 'new' || st === 'no')) {
+        const open = !info.shut;
+        return show(...evHead(), el('div', { class: 'box' }, el('h2', { text: st === 'new' ? 'Sent. Now the host answers' : 'The host said no this time' }), mine_, el('p', { text: st === 'new' ? 'This page opens the app by itself when you are accepted. You can close it and come back with the same link on this device.' : 'You can ask them on Discord, or change your sign-up and send it again.' }),
+          open ? el('div', { class: 'row' }, el('button', { type: 'button', text: 'Change my sign-up', on: { click: () => { edit = true; nm = m.ign; pick = new Set(m.cats); sig = ''; draw() } } })) : null));
+      }
+      if (info.shut) return show(...evHead(), el('div', { class: 'box' }, el('h2', { text: MSG['join_' + info.shut] }), el('p', { text: st === 'gone' ? 'You are no longer on the list. Ask the host.' : 'If the host gave you a code, use it on the start page.' }), el('div', { class: 'row' }, el('button', { type: 'button', text: 'I have an access code', on: { click: () => { location.href = location.pathname + WELCOME } } }))));
+      form();
+    }
+    async function load() {
+      clearTimeout(t); t = 0;
+      try { info = await rpc('wf_join_info', { p_join: SIGN, p_tok: tok }); gone_ = info.me && info.me.state === 'gone' ? gone_ + 1 : 0; if (info.me && info.me.state !== 'gone') setJoin(SIGN, { sent: joins()[SIGN]?.sent || Date.now(), name: info.event.name }); draw() }
+      catch (e) {
+        if (!info) show(el('h1', { text: 'Sign-up link' }), el('div', { class: 'box' }, el('p', { text: e.code === 'bad_key' || e.code === 'bad_join' ? MSG.bad_join : e.message }), e.retry ? null : el('div', { class: 'row' }, el('button', { type: 'button', text: 'I have an access code', on: { click: () => { location.href = location.pathname + WELCOME } } }))));
+        if (!e.retry) { if (!info) setJoin(SIGN, null); return }
+      }
+      if (!t) t = setTimeout(load, document.hidden ? POLL_HIDDEN : info && info.me && !edit ? 5000 : 15000);
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && info && !(info.me && info.me.state === 'in')) load() });
+    show(el('h1', { text: 'Sign-up link' }), el('p', { text: 'Loading\u2026' })); load();
   }
 
   // ---------- inside the app: the keys on this device sit at the bottom of My role
@@ -747,6 +860,43 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     rpc('wf_checkin_key', { p_key: KEY, p_new: false }).then(r => { ck = r.key }, e => toast(e.message));
   }
 
+  // ---------- Stream setup: audience votes from the Twitch chat (!vote, !favourite). Same private key as check-in; empty #wfVote slot.
+  function addVote() {
+    const slot = document.getElementById('wfVote');
+    if (!slot || slot.dataset.wf) return; slot.dataset.wf = '1';
+    if (!me || !isCoKey({ m: me.m, acc })) { slot.replaceChildren(el('p', { class: 'muted', text: 'Ask the host for the vote code.' })); return }
+    const q = s => JSON.stringify(String(s)), say = (c, m) => '        ' + c + ' CPH.SendMessage("@" + user + " " + ' + q(T(m)) + ');';
+    const code = ck => [
+      'using System;', 'using System.Net.Http;', 'using System.Text;', '',
+      '// Tenno Runway audience votes for !vote and !favourite. Keep it private: the key lets anyone vote and check people in.',
+      'public class CPHInline', '{', '    static readonly HttpClient http = new HttpClient();', '    public bool Execute()', '    {',
+      '        string url = ' + q(CFG.url.replace(/\/+$/, '') + '/rest/v1/rpc/wf_vote_chat') + ';',
+      '        string apiKey = ' + q(CFG.key) + ';', '        string key = ' + q(ck) + ';', '        string ev = ' + q(document.getElementById('evpick')?.value || '') + ';',
+      '        CPH.TryGetArg("user", out string user);', '        CPH.TryGetArg("userName", out string login);', '        CPH.TryGetArg("userId", out string id);',
+      '        CPH.TryGetArg("commandSource", out string source);', '        CPH.TryGetArg("command", out string cmd);', '        CPH.TryGetArg("rawInput", out string raw);',
+      '        string body = "{\\"p_key\\":" + J(key) + ",\\"p_ev\\":" + J(ev) + ",\\"p_cmd\\":" + J(cmd) + ",\\"p_text\\":" + J(raw) + ",\\"p_user\\":" + J(source + ":" + (string.IsNullOrEmpty(id) ? login : id)) + ",\\"p_name\\":" + J(string.IsNullOrEmpty(login) ? user : login) + "}";',
+      '        string res;', '        try', '        {',
+      '            var req = new HttpRequestMessage(HttpMethod.Post, url);', '            req.Headers.Add("apikey", apiKey);',
+      '            if (apiKey.StartsWith("eyJ")) req.Headers.Add("Authorization", "Bearer " + apiKey);',
+      '            req.Content = new StringContent(body, Encoding.UTF8, "application/json");',
+      '            res = http.SendAsync(req).Result.Content.ReadAsStringAsync().Result;', '        }',
+      '        catch (Exception e) { res = e.GetBaseException().Message; }',
+      '        // a vote that counted gets no answer, so the chat stays readable',
+      '        if (res.Contains("\\"ok\\"")) return true;',
+      say('if (res.Contains("vote_num"))', 'type a score from 0 to 10, like !vote 8.5'),
+      say('else if (res.Contains("vote_code"))', 'no look has that code. The code is on the stream, like A3.'),
+      say('else if (res.Contains("vote_early"))', 'that look has not been on stage yet.'),
+      say('else if (res.Contains("vote_wait"))', 'voting opens with the first look.'),
+      say('else if (res.Contains("vote_self"))', 'you can\'t vote on your own look.'),
+      say('else if (res.Contains("vote_over") || res.Contains("vote_off"))', 'the audience votes are closed.'),
+      '        else CPH.LogWarn("Tenno Runway vote failed: " + res);', '        return true;', '    }',
+      '    static string J(string s) { return "\\"" + (s ?? "").Replace("\\\\", "\\\\\\\\").Replace("\\"", "\\\\\\"") + "\\""; }', '}'].join('\n');
+    slot.replaceChildren(el('label', { class: 'wfObsL', text: 'Vote code for Streamer.bot (private: it holds the event\'s check-in key)' }), el('div', { class: 'row wfObsR' },
+      el('button', { type: 'button', class: 'pri', text: 'Copy vote code', on: { click: async () => {
+        try { const k = (await rpc('wf_checkin_key', { p_key: KEY, p_new: false })).key; try { await navigator.clipboard.writeText(code(k)); toast('Vote code copied: paste it in Execute C# Code') } catch (e) { toast('Copy blocked, select the text instead') } } catch (e) { toast(e.message) }
+      } } })), el('span', { class: 't', text: 'The code is for the event picked at the top. Copy it again for another event, or after a new check-in key.' }));
+  }
+
   // The Tenno Runway name in the top bar opens the start page (join with another code, switch or start an organization).
   function addBrand() {
     const b = document.querySelector('header .brand');
@@ -761,6 +911,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
   function boot() {
     document.body.classList.add('hosted');
     if (!configured) return gate('setup');
+    if (SIGN) return joinPage();
     if (!KEY) return openStart(false);
     if (!VIEW) { addMine(); addBrand(); if (location.hash === WELCOME) gate('start') }  // the app still loads behind it, for "Back to the app"
     loop();

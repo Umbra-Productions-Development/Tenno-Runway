@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { PGlite } = require('@electric-sql/pglite');
 const { pgcrypto } = require('@electric-sql/pglite/contrib/pgcrypto');
 const ROOT = path.join(__dirname, '..');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.md': 'text/plain' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.md': 'text/plain', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
 async function start({ sql = path.join(ROOT, 'supabase-setup.sql'), app = ROOT, port = 0 } = {}) {
   const db = await PGlite.create({ extensions: { pgcrypto } });

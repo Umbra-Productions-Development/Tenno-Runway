@@ -5,6 +5,7 @@ A static web app for running Warframe fashion contests. No accounts and no game 
 - `index.html` is the app.
 - `store.js` keeps each organization in a Supabase database, polling every few seconds. It also draws the first page.
 - `config.js` holds the Supabase project URL and publishable key (both are meant to be public).
+- `manifest.webmanifest` and `icons/` are the home screen app.
 - `supabase-setup.sql` creates the database part. Run it in the Supabase SQL Editor (again after each update).
 
 How people get in:
@@ -39,8 +40,17 @@ How people get in:
   once a category is locked (or when Event > Place and timings opens them); notes reach the contestant with the final results, without the judge's name.
 - Two people can run the show: each save says which copy it was made from, and the database refuses one made from an older copy, so the app joins both changes.
   In automatic mode another host or co-host device carries on when the one running the show goes quiet for about 15 seconds.
+- Sign-up link (People > Sign-up link, host and co-hosts): `?join=...` opens a small page where contestants type their in-game name and pick categories.
+  Nothing shows to others until the host accepts; then that phone gets its own access code by itself. Sign-ups close when the show starts, at a set time, or when turned off;
+  places per category are optional (full ones have a waiting list). 30 sign-ups per hour per connection. Access codes keep working as before.
+- Audience votes (Event > Audience votes): viewers rate looks from 0 to 10 and pick one favourite, on the Audience screen or in the Twitch chat with `!vote 8.5` and `!favourite A3`
+  (ready-made C# code in Stream setup > Streamer.bot, with the same private key as check-in). One vote per chat user, or per device on the viewers' link.
+  It gives two extra winners and never touches the judges' scores.
+- Practice show (New event > Practice show): made-up people and judges that score by themselves. Delete practice removes everything it made.
+- Backup: Results > Export > Backup saves an event as a file; New event > From a backup adds it back as a new event, without access codes.
+- `manifest.webmanifest` and `icons/` let phones keep the app on the home screen. There is no offline mode.
 
-After an update: publish the site files first, then run `supabase-setup.sql` in Supabase. The new site also works on the older database, with the new private parts off.
+After an update: publish the site files first, then run `supabase-setup.sql` in Supabase. The new site also works on the older database, with the new parts off.
 
 ## Files
 

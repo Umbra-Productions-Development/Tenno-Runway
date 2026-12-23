@@ -16,6 +16,7 @@ if i18n: s = s[:i18n_a] + '<!--I18N-->' + s[i18n_b:]
 EDITS = [
     ('<meta name="viewport" content="width=device-width, initial-scale=1">',
      '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+     '<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#0b1f22">\n<link rel="icon" href="icons/icon-192.png">\n<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">\n<meta name="apple-mobile-web-app-title" content="Runway">\n'
      '<script src="config.js"></script>\n<script src="store.js"></script>'),
     ('share the page with them with at least Contributor access.',
      'send them their access code. They type it on the first page of this site.'),

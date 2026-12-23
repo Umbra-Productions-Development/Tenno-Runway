@@ -14,6 +14,13 @@ async function open(srv, { key = '', m = 'org', show = '', w = 1280, h = 900, la
     if (k) { localStorage.setItem('wf-keys', JSON.stringify([{ k, m, ev: m === 'org' ? '' : 'ev1', org: 'Test clan', who: '', at: Date.now() }])); localStorage.setItem('wf-active', JSON.stringify(k)) }
     Object.entries(init).forEach(([a, b]) => localStorage.setItem(a, b));
   }, [show ? '' : key, m, lang, init]);
+  if (process.env.TXT) { // writes every English text the app shows to a file, to find the ones without a translation
+    await c.exposeFunction('__tx', a => require('fs').appendFileSync(process.env.TXT, a.map(x => JSON.stringify(x)).join('\n') + '\n'));
+    await c.addInitScript(() => { const S = new Set(), A = ['title', 'aria-label', 'placeholder', 'data-tip', 'alt']; let q = [], tm;
+      const add = x => { x = (x || '').replace(/\s+/g, ' ').trim(); if (x && /[a-z]{2}/i.test(x) && !S.has(x)) { S.add(x); q.push(x); tm = tm || setTimeout(() => { tm = 0; window.__tx(q); q = [] }, 150) } };
+      const see = n => { if (n.nodeType === 3) { if (n.parentElement && !n.parentElement.closest('[data-notr],script,style,textarea')) add(n.data); return } if (n.nodeType !== 1 || n.closest('[data-notr],script,style')) return; A.forEach(a => add(n.getAttribute(a))); n.childNodes.forEach(see) };
+      new MutationObserver(l => l.forEach(m => m.type === 'childList' ? m.addedNodes.forEach(see) : see(m.target))).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: A }) });
+  }
   const p = await c.newPage(); p.errs = [];
   p.on('pageerror', e => p.errs.push(String(e.stack || e).split('\n').slice(0, 3).join(' | ')));
   await p.goto(srv.url + '/' + (show ? '?show=' + show : '') + (hash ? '#' + hash : ''));
