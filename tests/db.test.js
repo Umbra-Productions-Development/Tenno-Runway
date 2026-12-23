@@ -1,0 +1,60 @@
+// The database on its own: who receives what, averages, conflicts, links, passwords.
+const assert = require('assert'); const { start } = require('./server'); const { seed, CODES } = require('./seed');
+module.exports = async function (t) {
+  const S = await start(), x = await seed(S), pull = async (k, since = 0) => S.rpc('wf_pull', { p_key: k, p_since: since });
+  const docs = (r, c) => r.docs.filter(d => d.c === c && d.d), sums = (r, e = 'ev1') => r.sums.find(s => s.i === e)?.d.k || {};
+  const flag = (p, c, j, note, at) => x.put('scores', `ev1__${p}__${c}__${j}__flag`, { id: `ev1__${p}__${c}__${j}__flag`, ev: 'ev1', p, c, j, cr: 'flag', note, r: 0, at });
+  const run = async f => { const d = docs(await pull(x.key), 'runs')[0].d; f(d); return x.put('runs', 'ev1', d) };
+  await x.score('p1', 'c1', 'j1', 8); await x.score('p1', 'c1', 'j2', 9.5); await x.score('p2', 'c1', 'j1', 7);
+  await x.score('p1', 'c2', 'j1', 6); await x.score('p1', 'c2', 'j1', 10, 'perf'); await x.score('p1', 'c2', 'j2', 9);
+  await flag('p2', 'c1', 'j2', 'Paid armor', 111);
+  await x.put('scores', 'ev1__p1__c1__j1__note', { id: 'ev1__p1__c1__j1__note', ev: 'ev1', p: 'p1', c: 'c1', j: 'j1', cr: 'note', note: 'Lovely glow' });
+  const view = (await S.rpc('wf_view_key', { p_key: x.key, p_new: false })).key;
+  let link = await S.rpc('wf_link', { p_key: x.key, p_ev: 'ev1', p_on: true });
+
+  await t('host gets every score, codes included', async () => { const r = await pull(x.key); assert.equal(docs(r, 'scores').length, 8); assert.ok(docs(r, 'people').every(d => d.d.code)); assert.deepEqual(r.sums, []) });
+  await t('co-host is a full reader', async () => { const r = await pull(CODES.co); assert.equal(docs(r, 'scores').length, 8) });
+  await t('judge gets only their own scores and note until the lock', async () => {
+    let r = await pull(CODES.j2); assert.deepEqual(docs(r, 'scores').map(d => d.d.j + d.d.cr).sort(), ['j2flag', 'j2look', 'j2look']);
+    assert.ok(!JSON.stringify(sums(r)).includes('"a"'), 'no averages for judges'); assert.deepEqual(sums(r)['p1|c1'].v, ['j1', 'j2']);
+    await run(d => { d.locks = { c1: 1 } }); r = await pull(CODES.j2); assert.equal(docs(r, 'scores').filter(d => d.d.c === 'c1').length, 4); assert.ok(!docs(r, 'scores').some(d => d.d.cr === 'note'));
+    await run(d => { d.locks = {} }) });
+  await t('"Judges can see each other\'s scores" opens them', async () => { const e = docs(await pull(x.key), 'events')[0].d; await x.put('events', 'ev1', { ...e, openScores: true });
+    assert.equal(docs(await pull(CODES.j2), 'scores').filter(d => d.d.cr !== 'note').length, 7); await x.put('events', 'ev1', e) });
+  for (const [who, k] of [['contestant', CODES.p(1)], ['viewer link', link.key], ['overlay link', view]]) await t(who + ' gets averages, never a single judge\'s score or a code', async () => {
+    const r = await pull(k), all = JSON.stringify(r); assert.equal(docs(r, 'scores').length, 0); assert.ok(!/JDG0|STF0|CNT0|"code"|orgCode/.test(all));
+    const s = sums(r); assert.equal(s['p1|c1'].a, 8.75); assert.equal(s['p1|c1'].b, 9.5); assert.equal(s['p1|c2'].a, 8); assert.equal(s['p2|c1'].bad, 1); assert.ok(!('a' in s['p2|c1'])); assert.ok(!all.includes('Paid armor')); assert.ok(!all.includes('Lovely glow')) });
+  await t('the flagged contestant reads the note, not by whom', async () => { const r = await pull(CODES.p(2)), f = docs(r, 'scores'); assert.equal(f.length, 1); assert.equal(f[0].d.note, 'Paid armor'); assert.equal(f[0].d.nu, true); assert.ok(!('j' in f[0].d)); assert.ok(!/j2/.test(f[0].i));
+    await run(d => { d.fok = { 'p2|c1': ['j2:111'] } }); const r2 = await pull(CODES.p(2)); assert.equal(docs(r2, 'scores')[0].d.nu, false); assert.equal(sums(r2)['p2|c1'].a, 7); assert.ok(!('fok' in docs(r2, 'runs')[0].d)) });
+  await t('hidden scores are not sent, final results are', async () => { await run(d => { d.hide = true }); assert.ok(!('a' in sums(await pull(link.key))['p1|c1'])); assert.ok(!('a' in sums(await pull(CODES.p(1)))['p1|c1']));
+    await run(d => { d.final = true }); assert.equal(sums(await pull(link.key))['p1|c1'].a, 8.75);
+    await run(d => { d.reveal = { on: true, shown: [] } }); assert.ok(!('a' in sums(await pull(link.key))['p1|c1'])); await run(d => { d.hide = false; d.final = false; delete d.reveal }) });
+  await t('judges\' notes reach their contestant only with the final results', async () => { assert.ok(!JSON.stringify(await pull(CODES.p(1))).includes('Lovely'));
+    await run(d => { d.final = true }); const n = docs(await pull(CODES.p(1)), 'scores'); assert.equal(n.length, 1); assert.equal(n[0].d.note, 'Lovely glow'); assert.ok(!('j' in n[0].d));
+    assert.ok(!JSON.stringify(await pull(CODES.p(3))).includes('Lovely')); assert.ok(!JSON.stringify(await pull(link.key)).includes('Lovely')); await run(d => { d.final = false }) });
+  await t('a second look and a competing judge are left out of averages', async () => { await run(d => { d.redo = { 'p1|c1': 1 } }); assert.ok(!sums(await pull(link.key))['p1|c1']);
+    await x.score('p1', 'c1', 'j1', 5, 'look', { r: 1 }); assert.equal(sums(await pull(link.key))['p1|c1'].a, 5); await run(d => { d.redo = {} });
+    await x.put('people', 'p9', { id: 'p9', ev: 'ev1', role: 'p', ign: ' lady_ordis', cats: ['c1'], conf: true, created: 90 }); const v = sums(await pull(link.key))['p1|c1']; assert.deepEqual(v.v, ['j2']); await x.put('people', 'p9', null); await x.score('p1', 'c1', 'j1', 8) });
+  await t('the organization id and salt never leave the database', async () => { const room = (await S.db.query('select room from wf_rooms')).rows[0].room; for (const k of [x.key, CODES.p(1), CODES.j1, link.key]) { const a = JSON.stringify(await pull(k)); assert.ok(!a.includes(room)); assert.ok(!a.includes('salt')) } });
+  await t('other events stay out', async () => { await x.put('events', 'ev2', { id: 'ev2', name: 'Secret event', cats: ['c1'] }); await x.put('people', 'q1', { id: 'q1', ev: 'ev2', role: 'p', ign: 'Hidden_One', cats: ['c1'] });
+    for (const k of [CODES.p(1), CODES.j1, CODES.cam, link.key]) assert.ok(!/Secret event|Hidden_One/.test(JSON.stringify(await pull(k)))) });
+  await t('incremental pull: nothing new is tiny, a change comes alone', async () => { const r = await pull(link.key), e = await pull(link.key, r.rev); assert.ok(JSON.stringify(e).length < 300); assert.equal(e.docs.length, 0); assert.equal(e.sums.length, 0);
+    await x.score('p3', 'c1', 'j1', 4); const n = await pull(link.key, r.rev); assert.equal(n.docs.length, 0); assert.equal(sums(n)['p3|c1'].a, 4) });
+  await t('viewers can\'t write; the link turns off and on again', async () => { assert.equal((await S.rpc('wf_put', { p_key: link.key, p_coll: 'people', p_id: 'p1', p_data: {} })).error, 'read_only');
+    await S.rpc('wf_link', { p_key: x.key, p_ev: 'ev1', p_on: false }); assert.equal((await pull(link.key)).error, 'bad_key'); const l2 = await S.rpc('wf_link', { p_key: x.key, p_ev: 'ev1', p_on: true }); assert.equal(l2.key, link.key); assert.ok((await pull(link.key)).docs.length);
+    assert.equal((await S.rpc('wf_link', { p_key: CODES.j1, p_ev: 'ev1', p_on: true })).error, 'not_organizer') });
+  await t('a save on an old copy comes back as a conflict', async () => { const r = await pull(x.key), d = r.docs.find(y => y.c === 'runs'); const a = await S.rpc('wf_put', { p_key: x.key, p_coll: 'runs', p_id: 'ev1', p_data: { ...d.d, min: 4 }, p_base: d.r }); assert.ok(a.rev);
+    const b = await S.rpc('wf_put', { p_key: CODES.co, p_coll: 'runs', p_id: 'ev1', p_data: { ...d.d, min: 9 }, p_base: d.r }); assert.equal(b.conflict, true); assert.equal(b.d.min, 4); assert.equal(b.rev, a.rev);
+    assert.ok((await S.rpc('wf_put', { p_key: x.key, p_coll: 'runs', p_id: 'ev1', p_data: d.d })).rev, 'older pages still save') });
+  await t('contestants answer "I can\'t make it" for themselves only', async () => { const ps = docs(await pull(CODES.p(1)), 'people'), me = ps.find(p => p.i === 'p1').d, other = ps.find(p => p.i === 'p2').d;
+    assert.ok((await S.rpc('wf_put', { p_key: CODES.p(1), p_coll: 'people', p_id: 'p1', p_data: { ...me, conf: false, no: true, cats: [] } })).rev); const m = docs(await pull(x.key), 'people').find(p => p.i === 'p1').d; assert.equal(m.no, true); assert.deepEqual(m.cats, ['c1', 'c2']); assert.equal(m.code, CODES.p(1));
+    assert.equal((await S.rpc('wf_put', { p_key: CODES.p(1), p_coll: 'people', p_id: 'p2', p_data: { ...other, no: true } })).error, 'no_access') });
+  await t('judges can write a note after the lock, not after the results', async () => { const n = (j, k) => S.rpc('wf_put', { p_key: k, p_coll: 'scores', p_id: `ev1__p3__c1__${j}__note`, p_data: { id: 'x', ev: 'ev1', p: 'p3', c: 'c1', j, cr: 'note', note: 'y'.repeat(300), v: 3 } });
+    await run(d => { d.locks = { c1: 1 } }); assert.ok((await n('j1', CODES.j1)).rev); const s = docs(await pull(x.key), 'scores').find(d => d.i === 'ev1__p3__c1__j1__note').d; assert.equal(s.note.length, 120); assert.ok(!('v' in s));
+    assert.equal((await n('j2', CODES.j1)).error, 'no_access'); await run(d => { d.final = true }); assert.equal((await n('j1', CODES.j1)).error, 'results_out'); await run(d => { d.final = false; d.locks = {} }) });
+  await t('recovery code sets a new password once', async () => { const r = await S.rpc('wf_recover', { p_name: 'test  CLAN', p_code: 'rec-' + x.rec.toLowerCase(), p_password: 'newpass99' }); assert.equal(r.key, x.key); assert.notEqual(r.rec, x.rec);
+    assert.equal((await S.rpc('wf_recover', { p_name: 'Test clan', p_code: x.rec, p_password: 'another99' })).error, 'wrong_recovery'); assert.equal((await S.rpc('wf_sign_in', { p_name: 'Test clan', p_password: 'password1' })).error, 'wrong_sign_in'); assert.equal((await S.rpc('wf_sign_in', { p_name: 'Test clan', p_password: 'newpass99' })).key, x.key) });
+  await t('changing the password can sign out other host devices', async () => { assert.equal((await S.rpc('wf_set_password', { p_key: CODES.co, p_password: 'hackhack1', p_out: false })).error, 'not_organizer'); const r = await S.rpc('wf_set_password', { p_key: x.key, p_password: 'third333', p_out: true }); assert.notEqual(r.key, x.key); assert.equal((await pull(x.key)).error, 'bad_key'); assert.equal((await pull(r.key)).rec, true); x.key = r.key });
+  await t('setup can be run again without losing anything', async () => { await S.db.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'supabase-setup.sql'), 'utf8')); assert.ok(docs(await pull(x.key), 'scores').length > 5); assert.equal((await S.rpc('wf_link', { p_key: x.key, p_ev: 'ev1', p_on: null })).key, link.key) });
+  await S.close();
+};

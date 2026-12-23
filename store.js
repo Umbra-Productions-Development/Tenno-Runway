@@ -3,11 +3,12 @@
    runs on any static host. Data lives in Supabase, one space per organization; an organization holds any number of events.
    No accounts: organizers get in with their organization name + password, everyone else with an access code
    (JDG-/STF-/CNT- plus 8 random characters). The key is kept on the device, never in the link. Screens poll every few seconds.
+   Unsent changes are kept on the device, so they survive a reload. A record changed by two people at once is joined by the app (wfMerge).
    The app itself is unchanged; only this file and config.js are added to the page. */
 (() => {
   'use strict';
   const CFG = window.TENNO_RUNWAY_CONFIG || window.WARDROBE_CONFIG || {}; // old name still accepted
-  const POLL = 3000, POLL_HIDDEN = 15000, FULL_EVERY = 10; // full resync every 10th poll (~30 s)
+  let POLL = 3000; const POLL_HIDDEN = 15000, FULL_EVERY = 10; // full resync every 10th poll (~30 s)
   const TTL_DAYS = 30;
   const configured = !!(CFG.url && CFG.key) && !/YOUR[-_]/i.test(CFG.url + CFG.key);
 
@@ -49,7 +50,7 @@
   const setKeys = l => LS.set('wf-keys', l.slice(0, 20));
   const activeK = () => LS.get('wf-active', '');
   function upsert(entry) { const l = keys().filter(x => x.k !== entry.k); const old = keys().find(x => x.k === entry.k) || {}; l.unshift({ ...old, ...entry, at: Date.now() }); setKeys(l) }
-  function dropKey(k) { setKeys(keys().filter(x => x.k !== k)); if (activeK() === k) LS.set('wf-active', '') }
+  function dropKey(k) { try { Object.keys(localStorage).filter(x => x.startsWith('wf-out|' + k + '|')).forEach(x => localStorage.removeItem(x)) } catch (e) {} setKeys(keys().filter(x => x.k !== k)); if (activeK() === k) LS.set('wf-active', '') }
 
   // Earlier versions kept an organizer secret per event link: those become organizer keys here.
   (() => {
@@ -60,9 +61,12 @@
 
   // An OBS Browser Source opens the overlay with a read-only key in the link (?view=...&ev=...): nothing is saved on that device.
   const QS = new URLSearchParams(location.search);
-  const VIEW = /^[a-f0-9]{48}$/.test(QS.get('view') || '') ? QS.get('view') : '';
+  // A viewers' link (?show=...) is the same idea for the audience screen; its key belongs to one event and the host can turn it off.
+  const SHOW = /^[a-f0-9]{32}$/.test(QS.get('show') || '') ? QS.get('show') : '';
+  const VIEW = SHOW || (/^[a-f0-9]{48}$/.test(QS.get('view') || '') ? QS.get('view') : '');
+  if (SHOW) { POLL = 10000; try { if (location.hash !== '#board') history.replaceState(null, '', location.pathname + location.search + '#board') } catch (e) {} }
   if (VIEW) {
-    LS.raw('fcw-role', ''); if (QS.get('ev')) LS.raw('fcw-ev', QS.get('ev'));
+    LS.raw('fcw-role', ''); LS.raw('fcw-ev', QS.get('ev') || '');
     if (!/^#(overlay|overlay-clear|board)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search + '#overlay-clear') } catch (e) {} }
   }
   const me = VIEW ? null : keys().find(x => x.k === activeK()) || null;
@@ -85,9 +89,11 @@
     site_full: 'This site is full right now (200 organizations). Try again in a few days.',
     not_organizer: 'Only the host can do that.',
     no_access: 'Your role can\u2019t change that. Ask the host for the extra power if you need it.',
-    locked: 'This category is locked: its scores are final.',
+    locked: 'This category was locked before your score arrived, so it isn\u2019t counted. Ask the host to unlock it.',
+    results_out: 'The final results are out, so notes can\u2019t change now.',
+    wrong_recovery: 'The organization name or recovery code is not right.',
     own_category: 'You compete in this category, so you can\u2019t judge it.',
-    read_only: 'This overlay link can\u2019t change anything.',
+    read_only: 'This link can only show the event.',
     too_big: 'This change is too large to save.',
     event_full: 'This organization is full (30,000 records).',
     bad_collection: 'The app tried to save something unknown.',
@@ -112,20 +118,41 @@
   // ---------- the store
   const cache = {};            // collection -> Map(id -> data)
   const revOf = {};            // "coll/id" -> last revision applied
-  const pending = new Map();   // "coll/id" -> {coll,id,data} not yet confirmed by the server
+  const pending = new Map();   // "coll/id" -> {coll,id,data,base} not yet confirmed by the server; also kept on the device (OUT)
+  const srvd = {};             // "coll/id" -> {d,r}: the last copy the server had, for the records two people may change at once
+  const JOIN = new Set(['events', 'people', 'categories', 'runs']);
   const inflight = new Map();  // "coll/id" -> promise of the running send
   const subs = {};             // collection -> Set({cb,err})
-  let since = 0, loaded = false, polls = 0, timer = 0, gone = false, offline = false, expires = '', orgName = '', forceFull = false, lostTry = 0, acc = null;
+  let since = 0, again = false, lastPull = 0, loaded = false, polls = 0, timer = 0, gone = false, offline = false, expires = '', orgName = '', forceFull = false, lostTry = 0, acc = null, dbV = 1, hasRec = null, seeSig = '';
   let resolveDb;
   const dbReady = new Promise(r => { resolveDb = r });
 
   const coll = c => cache[c] || (cache[c] = new Map());
   const snap = c => { const docs = [...coll(c)].map(([id, d]) => ({ id, exists: true, data: () => clone(d) })); return { docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) } };
+  const OUT = 'wf-out|' + KEY + '|';
+  const isBeat = k => /^ready\/.*__hb__/.test(k);   // "this device is running the show" marks: only worth something right now
+  function keep(k, op) { pending.set(k, op); if (!VIEW && !isBeat(k)) LS.set(OUT + k, op) }
+  function done(k) { pending.delete(k); LS.raw(OUT + k, null); sync() }
+  function sync() { try { dispatchEvent(new Event('wf-sync')) } catch (e) {} }
+  if (KEY && !VIEW) try { Object.keys(localStorage).filter(x => x.startsWith(OUT)).forEach(x => { const op = LS.get(x, null); if (op && op.coll && op.id) pending.set(x.slice(OUT.length), op) }) } catch (e) {}
+  // Someone else saved this record while a change of ours was on its way: put ours on top of theirs. The app knows how (wfMerge).
+  function rejoin(k, theirs, r) {
+    const op = pending.get(k), c = op.coll, m = coll(c);
+    if (op.data == null) { op.base = { d: theirs, r }; return }
+    if (theirs == null) { done(k); m.delete(op.id); emit(c); return }
+    const j = typeof window.wfMerge === 'function' ? window.wfMerge(c, op.base && op.base.d || {}, op.data, theirs) : { doc: op.data };
+    if (JSON.stringify(j.doc) === JSON.stringify(theirs)) done(k); else keep(k, { ...op, data: j.doc, base: { d: theirs, r } });
+    m.set(op.id, clone(j.doc)); emit(c);
+    if (j.msg) toast(j.msg);
+  }
+
   function emit(c) { (subs[c] || []).forEach(s => { try { s.cb(snap(c)) } catch (e) { console.error(e) } }) }
 
   function apply(c, id, d, r) {
     const k = c + '/' + id;
-    if (pending.has(k) || (revOf[k] || 0) > r) return false;
+    if ((revOf[k] || 0) > r) return false;
+    if (JOIN.has(c)) srvd[k] = { d, r };
+    if (pending.has(k)) { const b = pending.get(k).base; if (b && r > b.r) rejoin(k, clone(d), r); return false }
     revOf[k] = r;
     const m = coll(c);
     if (d == null) return m.delete(id);
@@ -145,6 +172,8 @@
 
   async function pull(full) {
     const res = await rpc('wf_pull', { p_key: KEY, p_since: full ? 0 : since });
+    if (res.sums) res.docs = res.docs.concat(res.sums.map(x => ({ ...x, c: 'sums' })));
+    dbV = res.v || 1; hasRec = res.rec == null ? null : res.rec;
     // The host gave this code another role: say so, then reopen the app in the new role.
     if (!VIEW && me && me.m && res.me && res.me.m && res.me.m !== me.m) { changed_(me.m, res.me); return }
     const changed = new Set();
@@ -152,7 +181,7 @@
       const there = new Set(res.docs.map(x => x.c + '/' + x.i));
       for (const c in cache) for (const id of [...cache[c].keys()]) {
         const k = c + '/' + id;
-        if (!there.has(k) && !pending.has(k)) { cache[c].delete(id); changed.add(c) }
+        if (!there.has(k) && !pending.has(k)) { cache[c].delete(id); delete srvd[k]; changed.add(c) }
       }
     }
     res.docs.forEach(x => { if (apply(x.c, x.i, x.d, x.r)) changed.add(x.c) });
@@ -161,30 +190,48 @@
     if (res.me) acc = res.me.acc || null;
     if (loaded && accNow !== accWas) forceFull = true;  // new roles or powers can show more (codes for a co-host): fetch everything again
     if (!VIEW && (!loaded || accNow !== accWas || changed.has('people') || changed.has('events') || changed.has('runs'))) describe(res.me || {});
-    if (!loaded) { loaded = true; resolveDb(db); if (!VIEW) { addObs(); addChk() } } else changed.forEach(emit);
+    // What this role may see changed (a category locked, results out, scores hidden): fetch everything again right away
+    const sig = JSON.stringify([[...coll('runs')].map(([i, x]) => [i, x.locks || 0, !!x.final, !!x.hide, !!(x.reveal && x.reveal.on)]), [...coll('events')].map(([i, x]) => [i, !!x.openScores, x.cats || 0])]);
+    if (loaded && sig !== seeSig && !isCoKey({ m: res.me.m, acc })) { forceFull = true; again = true }
+    seeSig = sig;
+    if (!loaded) {
+      loaded = true;
+      for (const op of pending.values()) { const m = coll(op.coll); op.data == null ? m.delete(op.id) : m.set(op.id, clone(op.data)) }   // changes this device never got to send
+      resolveDb(db); if (!VIEW) { addObs(); addChk() }
+      if (dbV < 2 && isCoKey({ m: res.me && res.me.m, acc })) setTimeout(() => toast('The database is on an older version. Run supabase-setup.sql again in Supabase.'), 2500);
+    } else changed.forEach(emit);
     mine.update();
     setTimeout(() => obsShow(), 50);
   }
 
   function setOffline(on) {
-    if (offline === on) return; offline = on;
+    if (offline === on) return; offline = on; sync();
     const s = document.getElementById('status');
     if (s) s.textContent = on ? 'Offline: your changes stay on this screen and are sent when the connection is back' : 'Saved automatically';
   }
 
   async function send(k) {
+    let n = 0;
     while (pending.has(k)) {
-      const op = pending.get(k);
-      const res = await rpc('wf_put', { p_key: KEY, p_coll: op.coll, p_id: op.id, p_data: op.data });
-      if (pending.get(k) === op) { pending.delete(k); revOf[k] = Math.max(revOf[k] || 0, res.rev) }
+      const op = pending.get(k), base = op.base && dbV > 1 ? { p_base: op.base.r } : {};
+      const res = await rpc('wf_put', { p_key: KEY, p_coll: op.coll, p_id: op.id, p_data: op.data, ...base });
+      if (res.conflict) {
+        if (++n > 8) throw Object.assign(new Error('Too many people are changing this at once. Try again.'), { code: 'busy' });
+        if (pending.has(k)) rejoin(k, res.d, res.rev);
+        continue;
+      }
+      if (JOIN.has(op.coll) && res.rev > ((srvd[k] || {}).r || 0)) srvd[k] = { d: clone(op.data), r: res.rev };
+      const nx = pending.get(k);
+      if (nx === op) { done(k); revOf[k] = Math.max(revOf[k] || 0, res.rev) }
+      else if (nx && nx.base && res.rev > nx.base.r) keep(k, { ...nx, base: { d: clone(op.data), r: res.rev } });
     }
   }
   function start(k) {
     if (inflight.has(k)) return inflight.get(k);
     const p = send(k).then(() => setOffline(false), e => {
       if (e.code === 'bad_key') { lost(); return }
-      if (e.retry) { setOffline(true); return } // stays pending, retried on the next poll
-      pending.delete(k); forceFull = true;      // refused: the next poll fetches everything and puts the server copy back
+      if (e.retry) { if (isBeat(k)) pending.delete(k); setOffline(true); return } // stays pending, retried on the next poll
+      done(k); forceFull = true;      // refused: the next poll fetches everything and puts the server copy back
       toast(e.message); throw e;
     }).finally(() => inflight.delete(k));
     inflight.set(k, p); return p;
@@ -195,23 +242,25 @@
     if (data == null) m.delete(id); else m.set(id, clone(data));
     emit(c);
     if (VIEW) return Promise.resolve();  // the overlay link is read-only
-    pending.set(k, { coll: c, id, data: data == null ? null : m.get(id) });
+    const was = pending.get(k), base = JOIN.has(c) ? (was && was.base) || clone(srvd[k]) || { d: null, r: 0 } : null;
+    keep(k, { coll: c, id, data: data == null ? null : clone(data), ...(base ? { base } : {}) });
     return inflight.has(k) ? Promise.resolve() : start(k);
   }
 
   async function loop() {
     clearTimeout(timer);
     if (gone) return;
-    for (const k of pending.keys()) if (!inflight.has(k)) start(k);
-    try { polls++; const f = forceFull || polls % FULL_EVERY === 1; forceFull = false; await pull(f); if (!pending.size) setOffline(false) }
+    if (loaded) for (const k of pending.keys()) if (!inflight.has(k)) start(k);   // the first read comes first, so old changes land on the newest copy
+    try { polls++; const f = forceFull || polls % FULL_EVERY === 1; forceFull = false; again = false; await pull(f); lastPull = Date.now(); dispatchEvent(new Event('wf-pull')); if (!pending.size) setOffline(false) }
     catch (e) {
       if (e.code === 'bad_key') { lost(); return }
       if (!loaded && !e.retry) { gate('error', e.message); return }
       setOffline(true);
     }
-    timer = setTimeout(loop, document.hidden ? POLL_HIDDEN : POLL);
+    timer = setTimeout(loop, again || (loaded && pending.size && polls === 1) ? 150 : document.hidden ? POLL_HIDDEN : POLL);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && KEY && !gone) loop() });
+  addEventListener('online', () => { if (KEY && !gone) loop() });
   addEventListener('beforeunload', e => { if (pending.size) { e.preventDefault(); e.returnValue = '' } });
 
   const db = {
@@ -241,6 +290,14 @@
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
+  };
+
+  // Extra things only the hosted app has.
+  window.WF = {
+    show: !!SHOW, view: !!VIEW,
+    get v() { return dbV }, get offline() { return offline }, get lastPull() { return lastPull }, get expires() { return expires }, get hasRec() { return hasRec },
+    waiting: path => offline && pending.has(path),                                             // saved here, not sent yet
+    link: async (ev, on) => { const r = await rpc('wf_link', { p_key: KEY, p_ev: ev, p_on: on }); return { on: r.on, url: r.key ? location.origin + location.pathname + '?show=' + r.key : '' } }
   };
 
   // The app asks for these exactly like it does inside Claude.
@@ -307,7 +364,7 @@
     if (gone) return;
     if (!VIEW && lostTry < 1) { lostTry++; clearTimeout(timer); timer = setTimeout(loop, 4000); return }  // a code moving to another of the person's roles can be missing for a moment
     gone = true; clearTimeout(timer);
-    if (VIEW) { addCss(); document.body.append(el('div', { id: 'wfGate' }, el('div', { class: 'in' }, el('h1', { text: 'This overlay link no longer works' }), el('p', { text: 'Copy the new link from Stream setup in Tenno Runway.' })))); return }
+    if (VIEW) { addCss(); document.body.append(el('div', { id: 'wfGate' }, el('div', { class: 'in' }, el('h1', { text: SHOW ? 'This link is off' : 'This overlay link no longer works' }), el('p', { text: SHOW ? 'The host turned off the viewers\u2019 link of this event.' : 'Copy the new link from Stream setup in Tenno Runway.' })))); return }
     const was = keys().find(x => x.k === KEY) || me;
     dropKey(KEY); gate('lost', was);
   }
@@ -371,6 +428,14 @@
 body.hosted header .brand[data-wf]{cursor:pointer;border-radius:var(--r1)}
 body.hosted header .brand[data-wf]:hover{color:var(--cyan)}
 body.hosted header .brand[data-wf]:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+#wfGate button.wfLink,#wfMine button.wfLink{all:unset;box-sizing:border-box;cursor:pointer;color:var(--cyan);font-size:13px;min-height:var(--h);display:inline-flex;align-items:center;justify-self:start}
+#wfGate button.wfLink:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:var(--r1)}
+.wfRec{font:600 20px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.06em;padding:var(--sp3);border:1px solid var(--line2);border-radius:var(--r1);overflow-wrap:anywhere;user-select:all}
+.wfPwC{display:grid;gap:var(--sp3);max-width:520px}
+.wfPwC .row{display:flex;gap:var(--sp2);flex-wrap:wrap}
+.wfPwC .pw{position:relative;display:flex}.wfPwC .pw input{flex:1;min-width:0;height:var(--h);padding-right:var(--h)}
+.wfPwC .pw button{position:absolute;right:0;top:0;width:var(--h);height:var(--h);padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border-color:transparent;color:var(--dim)}
+.wfPwC .err{margin:0;color:var(--bad);font-size:13px}.wfPwC .err:empty{display:none}.wfPwC p{margin:0}
 #wfAddL{display:block;font-size:13px;color:var(--dim);font-weight:600;margin-bottom:var(--sp1)}
 #wfObs,#wfChk{display:grid;gap:var(--sp1);margin:var(--sp2) 0 var(--sp3);max-width:720px}
 #wfObs .wfObsL{font-size:13px;color:var(--dim);font-weight:600}
@@ -436,6 +501,46 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     return el('span', { class: 'pw' }, inp, eye);
   }
 
+  // The recovery code is shown once: copy it, download it, then go on.
+  const fmtRec = c => 'REC-' + String(c).match(/.{4}/g).join('-');
+  function recBox(code, org, go, h) {
+    const t = fmtRec(code), H = h || 'h2';
+    return el('div', { class: 'box' }, el(H, { text: 'Your recovery code' }),
+      el('p', { class: 'hint', text: 'If you forget the password, this code lets you set a new one. It is shown only now and works once. Keep it private.' }),
+      el('div', { class: 'wfRec', 'data-notr': true, text: t }),
+      el('div', { class: 'row' },
+        el('button', { type: 'button', text: 'Copy', on: { click: async e => { try { await navigator.clipboard.writeText(t); e.target.textContent = 'Copied' } catch (x) { e.target.textContent = 'Select it and copy' } } } }),
+        el('button', { type: 'button', text: 'Download', on: { click: () => downloads.save({ filename: 'tenno-runway-recovery-code.txt', data: 'Tenno Runway\n' + org + '\n' + t + '\n' }) } }),
+        go ? el('button', { type: 'button', class: 'wfPri', text: 'I saved it, continue', on: { click: go } }) : null));
+  }
+  // A signed-in host: new password and recovery code (bottom of My role).
+  function pwCard() {
+    const box = el('div', { class: 'wfPwC' });
+    const closed = () => box.replaceChildren(
+      ...(hasRec === false ? [el('p', { class: 'muted', text: 'This organization has no recovery code yet. Make one, so a forgotten password never locks you out.' })] : []),
+      el('div', { class: 'row' }, el('button', { type: 'button', text: 'Change password', on: { click: () => open(true) } }), el('button', { type: 'button', text: 'Make a recovery code', on: { click: () => hasRec ? ask1() : open(false) } })));
+    const ask1 = () => window.ask ? window.ask('Make a new recovery code?', 'The old one stops working.', '', () => save(null, false), false) : save(null, false);
+    const err = el('p', { class: 'err', role: 'alert' });
+    const save = async (pw, out) => {
+      try {
+        const r = await rpc('wf_set_password', { p_key: KEY, p_password: pw, p_out: out }); hasRec = true;
+        const go = () => { if (r.key !== KEY) useKey(r.key, 'org'); else closed() };
+        if (r.key !== KEY) { const old = KEY; upsert({ k: r.key, m: 'org', org: orgName, ev: '' }); setKeys(keys().filter(x => x.k !== old)); LS.set('wf-active', r.key); gone = true; clearTimeout(timer) }
+        toast(pw ? 'Password changed' : 'Recovery code ready');
+        box.replaceChildren(recBox(r.rec, orgName, go, 'h3'));
+      } catch (e) { err.textContent = e.message; if (!err.isConnected) toast(e.message) }
+    };
+    const open = pwToo => {
+      if (!pwToo) return save(null, false);
+      const pw = pwField('wfPw2', 'new-password'), inp = pw.querySelector('input'), out = el('input', { type: 'checkbox', role: 'switch' }); err.textContent = '';
+      box.replaceChildren(el('form', { class: 'wfPwC', on: { submit: e => { e.preventDefault(); save(inp.value, out.checked) } } },
+        el('label', { for: 'wfPw2', text: 'New password' }), pw, el('label', { class: 'ck' }, out, el('span', { text: 'Sign out my other devices' })), err,
+        el('div', { class: 'row' }, el('button', { type: 'submit', class: 'pri', text: 'Save' }), el('button', { type: 'button', text: 'Cancel', on: { click: closed } }))));
+      inp.focus();
+    };
+    closed(); return box;
+  }
+
   function joinBox() {
     const inp = el('input', { id: 'wfCode', 'aria-label': 'Access code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'JDG-7K2M-Q9XR', required: true });
     const err = el('p', { class: 'err', role: 'alert' });
@@ -461,29 +566,34 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     const seg = el('div', { class: 'wfSeg', role: 'group', 'aria-label': 'Hosts' });
     const opts = [['new', 'Start an organization'], ['in', 'Sign in']].map(([v, t]) => el('button', { type: 'button', 'aria-pressed': 'false', text: t, on: { click: () => set(v) } }));
     seg.append(...opts);
-    const tip = el('button', { type: 'button', class: 'info', 'aria-label': 'About the password', 'aria-expanded': 'false', 'data-tip': 'You become its host. Use at least 8 characters, and keep the password safe: it can\u2019t be recovered, and anyone who has it is a host.' });
+    const tip = el('button', { type: 'button', class: 'info', 'aria-label': 'About the password', 'aria-expanded': 'false', 'data-tip': 'You become its host. Use at least 8 characters, and keep the password safe: anyone who has it is a host. You also get a recovery code, in case you forget it.' });
     tip.innerHTML = INFO;
+    const rec = el('input', { id: 'wfRecIn', autocomplete: 'off', spellcheck: 'false', placeholder: 'REC-7K2M-Q9XR-4T8W-B3NA', hidden: true }), recL = el('label', { for: 'wfRecIn', text: 'Recovery code', hidden: true });
+    const pwT = el('span', { text: 'Password' }), forgot = el('button', { type: 'button', class: 'wfLink', text: 'Forgot the password?', hidden: true, on: { click: () => set('rec') } });
     const fields = el('div', { class: 'wfFields', hidden: true },
       el('label', { for: 'wfOrg', text: 'Organization name' }), name,
-      el('label', { class: 'wfPwL', for: 'wfPw' }, el('span', { text: 'Password' }), tip), pw, hint,
-      el('div', { class: 'row' }, go), err);
+      recL, rec, el('label', { class: 'wfPwL', for: 'wfPw' }, pwT, tip), pw, hint,
+      el('div', { class: 'row' }, go), forgot, err);
     function set(v) {
       mode = v; err.textContent = ''; fields.hidden = false;
       opts.forEach((b, i) => b.setAttribute('aria-pressed', (i === 0) === (v === 'new')));
-      go.textContent = v === 'new' ? 'Create' : 'Sign in';
-      pw.querySelector('input').setAttribute('autocomplete', v === 'new' ? 'new-password' : 'current-password');
+      go.textContent = v === 'new' ? 'Create' : v === 'rec' ? 'Set the new password' : 'Sign in';
+      rec.hidden = recL.hidden = v !== 'rec'; rec.required = v === 'rec'; forgot.hidden = v !== 'in'; pwT.textContent = v === 'rec' ? 'New password' : 'Password';
+      pw.querySelector('input').setAttribute('autocomplete', v === 'in' ? 'current-password' : 'new-password');
       tip.hidden = v !== 'new';
       hint.textContent = v === 'new'
-        ? 'At least 8 characters. It can\u2019t be recovered.'
+        ? 'At least 8 characters.'
+        : v === 'rec' ? 'At least 8 characters. The recovery code is the one you saved when you started the organization or changed the password.'
         : 'Use the organization name and password you chose when you started it.';
-      name.focus();
+      (v === 'rec' && name.value ? rec : name).focus();
     }
     return el('form', { class: 'box', on: { submit: async e => {
       e.preventDefault(); if (!mode) return; err.textContent = ''; go.disabled = true;
       try {
-        const r = await rpc(mode === 'new' ? 'wf_new_org' : 'wf_sign_in', { p_name: name.value, p_password: pw.querySelector('input').value });
+        const r = await rpc(mode === 'new' ? 'wf_new_org' : mode === 'rec' ? 'wf_recover' : 'wf_sign_in', { p_name: name.value, p_password: pw.querySelector('input').value, ...(mode === 'rec' ? { p_code: rec.value } : {}) });
         upsert({ k: r.key, m: 'org', org: r.org, ev: '' });
-        useKey(r.key, 'org');
+        if (!r.rec) return useKey(r.key, 'org');
+        const box = recBox(r.rec, r.org, () => useKey(r.key, 'org')); e.target.closest('.in')?.querySelectorAll('.box').forEach(b => { if (b !== e.target) b.remove() }); e.target.replaceWith(box); box.querySelector('button')?.focus();
       } catch (x) { err.textContent = x.message; go.disabled = false }
     } } },
       el('h2', { text: 'Hosts' }), seg, fields);
@@ -529,10 +639,11 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     const sec = document.querySelector('[data-view="role"] section'), form = document.getElementById('codeF');
     if (!sec || !form || document.getElementById('wfMine')) return;
     addCss();
-    const box = el('div', { id: 'wfMine' });
+    const box = el('div', { id: 'wfMine' }); let pwc = null, pwHas = null;
     const draw = () => {
-      const list = keyList(x => useKey(x.k, x.m));
-      box.replaceChildren(el('span', { class: 'lbl', text: 'On this device' }), list || el('span', {}));
+      const list = keyList(x => useKey(x.k, x.m)), host = me && me.m === 'org' && loaded && dbV > 1;
+      if (host && (!pwc || (pwHas !== hasRec && !pwc.querySelector('form,.box')))) { pwc = pwCard(); pwHas = hasRec }
+      box.replaceChildren(el('span', { class: 'lbl', text: 'On this device' }), list || el('span', {}), ...(host ? [el('span', { class: 'lbl', text: 'Password' }), pwc] : []));
     };
     // M3 (Dec 21): "On this device" and "Got another code?" sit at the bottom of My role
     form.before(box, el('label', { id: 'wfAddL', for: 'codeIn', text: 'Got another code? Add it here' }));
@@ -544,7 +655,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       try { await joinCode(inp.value) } catch (x) { toast(x.message) }
     }, true);
     let last = '';
-    mine.update = () => { const j = JSON.stringify(keys()); if (j === last || document.activeElement?.closest?.('#wfMine')) return; last = j; draw() };
+    mine.update = () => { const j = JSON.stringify([keys(), hasRec, loaded, dbV]); if (j === last || document.activeElement?.closest?.('#wfMine')) return; last = j; draw() };
     mine.update();
   }
 

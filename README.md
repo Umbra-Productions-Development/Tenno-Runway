@@ -9,7 +9,9 @@ A static web app for running Warframe fashion contests. No accounts and no game 
 
 How people get in:
 - Hosts press "Start an organization" on the first page and choose a name and a password. An organization holds any number of events.
-  On another device they use "Sign in" with the same name and password. The password is stored only as a hash and can't be recovered.
+  On another device they use "Sign in" with the same name and password. The password is stored only as a hash.
+- Recovery code: shown once when an organization starts (existing ones make theirs under My role > Password). "Forgot the password?" on the first page
+  takes it and sets a new password; it works once and a new one is shown. Hosts can also change the password there and sign out other devices.
 - Judges, crew and contestants type the access code the host made for them (My role > Make access codes), like `JDG-7K2M-Q9XR`.
   The first 3 letters only show the role (JDG judge, STF crew, CNT contestant); the other 8 characters are random (40 bits).
   The server decides the role from the stored code, hides everyone else's codes from everyone but hosts, and a removed person's code stops working at once
@@ -32,3 +34,16 @@ How people get in:
   can mark people Here. From Twitch chat, `!here` checks in the chatter (Twitch name = in-game name) and mods can type `!checkin Name`:
   Stream setup > Streamer.bot has a ready-made C# code with the event's private check-in key (New key cancels the old one).
   The database checks this too (wf_checkin_key, wf_checkin, column wf_rooms.chk): re-run `supabase-setup.sql` after this update.
+- Viewers' link (Audience screen > Viewers' link, host and co-hosts): `?show=...` opens only the Audience screen of one event. No code, read-only, and it can be turned off.
+- Who receives what is decided by the database, not by the page: contestants, viewers and the overlay get averages only; a judge gets the others' scores
+  once a category is locked (or when Event > Place and timings opens them); notes reach the contestant with the final results, without the judge's name.
+- Two people can run the show: each save says which copy it was made from, and the database refuses one made from an older copy, so the app joins both changes.
+  In automatic mode another host or co-host device carries on when the one running the show goes quiet for about 15 seconds.
+
+After an update: publish the site files first, then run `supabase-setup.sql` in Supabase. The new site also works on the older database, with the new private parts off.
+
+## Files
+
+- `src/app.html` is the source of the app; `python build.py src/app.html index.html` makes `index.html`. Never edit `index.html` by hand.
+- `tests/` plays the show before an update, with the real `supabase-setup.sql` in a throwaway database on your own computer. It never touches the live one.
+  Needs Node.js and Chrome or Edge, and `supabase-setup.sql` next to `index.html`. In `tests`: `npm install` once, then `npm test` (about a minute and a half), or `npm test -- db` for one part.
