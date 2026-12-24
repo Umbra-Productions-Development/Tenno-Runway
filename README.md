@@ -11,7 +11,8 @@ A static web app for running Warframe fashion contests. No accounts and no game 
 - Rule breaks are decided by the host or by crew with the Rules job, never by a judge or by someone who judges or enters that category.
 - A finished event (Wrap up > Finish the event) is read-only in the database too, except for hosts, who can tick prizes and open it again.
 - `manifest.webmanifest` and `icons/` are the home screen app.
-- `supabase-setup.sql` creates the database part. Run it in the Supabase SQL Editor (again after each update).
+- `supabase-setup.sql` creates the database part. Run it in the Supabase SQL Editor (again after each update; events are kept).
+  To start with an empty database, follow the "TO START CLEAN" line near its top.
 
 How people get in:
 - Hosts press "Start an organization" on the first page and choose a name and a password. An organization holds any number of events.
