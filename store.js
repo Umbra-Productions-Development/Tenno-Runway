@@ -124,13 +124,15 @@
     const h = { 'Content-Type': 'application/json', apikey: CFG.key };
     if (/^eyJ/.test(CFG.key)) h.Authorization = 'Bearer ' + CFG.key; // legacy anon keys are JWTs
     let r;
-    try { r = await fetch(CFG.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers: h, body: JSON.stringify(args) }) }
+    const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 20000);   // a dead connection can hang for minutes: give up and try again
+    try { r = await fetch(CFG.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers: h, body: JSON.stringify(args), signal: ab.signal }) }
     catch (e) { throw Object.assign(new Error('Could not reach the server. Check your connection and try again.'), { retry: true }) }
+    finally { clearTimeout(tm) }
     const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null } catch (e) {}
     if (!r.ok) {
       const code = j && j.message || 'HTTP ' + r.status;
       const known = /Could not find the function/i.test(code) ? 'The database is on an older version. Run supabase-setup.sql again in Supabase.' : MSG[code];
-      throw Object.assign(new Error(known || code), { code, retry: r.status >= 500 || r.status === 429 });
+      throw Object.assign(new Error(known || code), { code, retry: r.status >= 500 || r.status === 429, ours: r.status >= 500 });
     }
     if (j && j.error) throw Object.assign(new Error(MSG[j.error] || j.error), { code: j.error, retry: j.error === 'slow_down' });
     return j;
@@ -220,13 +222,47 @@
       loaded = true;
       for (const op of pending.values()) { const m = coll(op.coll); op.data == null ? m.delete(op.id) : m.set(op.id, clone(op.data)) }   // changes this device never got to send
       resolveDb(db); if (!VIEW) { addObs(); addChk(); addVote() }
-      if (dbV < 3 && isCoKey({ m: res.me && res.me.m, acc })) setTimeout(() => toast('The database is on an older version. Run supabase-setup.sql again in Supabase.'), 2500);
+      if (dbV < 4 && isCoKey({ m: res.me && res.me.m, acc })) setTimeout(() => toast('The database is on an older version. Run supabase-setup.sql again in Supabase.'), 2500);
     } else changed.forEach(emit);
     mine.update();
     setTimeout(() => obsShow(), 50);
   }
 
+  // Whose fault is it? 'us' = the server failed, or this site still answers while the database doesn't. 'you' = this device has no internet.
+  let fault = '';
+  async function blame(e) {
+    let f = 'you';
+    if (e.ours) f = 'us';
+    else if (navigator.onLine !== false) try { f = (await fetch(location.pathname + '?up=' + Date.now(), { method: 'HEAD', cache: 'no-store' })).ok ? 'us' : '' } catch (x) {}
+    if (f !== fault) { fault = f; sync() }
+  }
+  // Audience votes made without a connection wait here and go out when it is back. The database still decides: closed votes are refused.
+  const VQ = 'wf-vq|' + KEY, vq = new Map(Object.entries(KEY && LS.get(VQ, null) || {})), vSlot = (kind, k) => kind === 'f' ? 'f' : 'v|' + k;
+  const vKeep = () => { if (vq.size) LS.set(VQ, Object.fromEntries(vq)); else LS.raw(VQ, null) };
+  const vSend = (kind, k, v) => rpc('wf_vote', { p_key: KEY, p_dev: device(), p_kind: kind, p_k: k, p_v: v });
+  let vBusy = false;
+  async function vote(kind, k, v) {
+    const s = vSlot(kind, k), op = { kind, k, v };
+    if (vq.has(s)) { vq.set(s, op); vKeep(); vFlush(); return { queued: true } }
+    try { await vSend(kind, k, v) }
+    catch (e) { if (!e.retry || e.code === 'slow_votes') throw e; if (!vq.has(s)) vq.set(s, op); vKeep(); sync(); return { queued: true } }
+    forceFull = true; clearTimeout(timer); timer = setTimeout(loop, 400);
+  }
+  async function vFlush() {
+    if (vBusy || !vq.size) return; vBusy = true; let n = 0;
+    try {
+      while (vq.size) {
+        const [s, op] = vq.entries().next().value;
+        try { await vSend(op.kind, op.k, op.v); n++ }
+        catch (e) { if (e.retry || e.code === 'slow_votes') break; if (vq.get(s) === op) dispatchEvent(new CustomEvent('wf-vote-no', { detail: { kind: op.kind, k: op.k, message: e.message } })) }
+        if (vq.get(s) === op) vq.delete(s); vKeep();
+      }
+    } finally { vBusy = false; sync() }
+    if (n) { forceFull = true; clearTimeout(timer); timer = setTimeout(loop, 400) }
+  }
+
   function setOffline(on) {
+    if (!on) fault = '';
     if (offline === on) return; offline = on; sync();
     const s = document.getElementById('status');
     if (s) s.textContent = on ? 'Offline: your changes stay on this screen and are sent when the connection is back' : 'Saved automatically';
@@ -273,11 +309,11 @@
     clearTimeout(timer);
     if (gone) return;
     if (loaded) for (const k of pending.keys()) if (!inflight.has(k)) start(k);   // the first read comes first, so old changes land on the newest copy
-    try { polls++; const f = forceFull || polls % FULL_EVERY === 1; forceFull = false; again = false; await pull(f); lastPull = Date.now(); dispatchEvent(new Event('wf-pull')); if (!pending.size) setOffline(false) }
+    try { polls++; const f = forceFull || polls % FULL_EVERY === 1; forceFull = false; again = false; await pull(f); lastPull = Date.now(); dispatchEvent(new Event('wf-pull')); if (!pending.size) setOffline(false); vFlush() }
     catch (e) {
       if (e.code === 'bad_key') { lost(); return }
       if (!loaded && !e.retry) { gate('error', e.message); return }
-      setOffline(true);
+      setOffline(true); blame(e);
     }
     timer = setTimeout(loop, again || (loaded && pending.size && polls === 1) ? 150 : document.hidden ? POLL_HIDDEN : POLL);
   }
@@ -327,11 +363,11 @@
   // Extra things only the hosted app has.
   window.WF = {
     show: !!SHOW, view: !!VIEW,
-    get v() { return dbV }, get offline() { return offline }, get lastPull() { return lastPull }, get expires() { return expires }, get hasRec() { return hasRec },
+    get v() { return dbV }, get offline() { return offline }, get lastPull() { return lastPull }, get fault() { return offline ? fault : '' }, voteWaits: (kind, k) => vq.has(vSlot(kind, k)), get expires() { return expires }, get hasRec() { return hasRec },
     waiting: path => offline && pending.has(path),                                             // saved here, not sent yet
     link: async (ev, on) => { const r = await rpc('wf_link', { p_key: KEY, p_ev: ev, p_on: on }); return { on: r.on, url: r.key ? location.origin + location.pathname + '?show=' + r.key : '' } },
     joinKey: async (ev, nw) => location.origin + location.pathname + '?join=' + (await rpc('wf_join_key', { p_key: KEY, p_ev: ev, p_new: nw })).key,
-    vote: (kind, k, v) => rpc('wf_vote', { p_key: KEY, p_dev: device(), p_kind: kind, p_k: k, p_v: v }).then(() => { forceFull = true; clearTimeout(timer); timer = setTimeout(loop, 400) }),
+    vote,
     code: KEY.length === 11 ? fmtCode(KEY) : '', inst
   };
 

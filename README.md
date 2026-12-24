@@ -46,9 +46,14 @@ How people get in:
 - Audience votes (Event > Audience votes): viewers rate looks from 0 to 10 and pick one favourite, on the Audience screen or in the Twitch chat with `!vote 8.5` and `!favourite A3`
   (ready-made C# code in Stream setup > Streamer.bot, with the same private key as check-in). One vote per chat user, or per device on the viewers' link.
   It gives two extra winners and never touches the judges' scores.
+- Categories are shared by every event of the organization, and new events start with all of them. An event can keep its own version, or have a category only it uses
+  (stored in the event itself, `event.own`); the database scores each event with its own version.
+- When a judge has to leave, finished and locked categories keep their scores. In an unfinished one they stop counting, for everyone and in the database too (`run.left`, `run.jx`, `run.panel`).
+- Viewers get no scores for the last 3 looks (Event > Place and timings > Viewers see the scores), and no audience average reaches a judge before the category is locked.
+- Without connection, votes and scores wait on the device and are sent later. The database refuses what was closed or locked in the meantime.
 - Practice show (New event > Practice show): made-up people and judges that score by themselves. Delete practice removes everything it made.
 - Backup: Results > Export > Backup saves an event as a file; New event > From a backup adds it back as a new event, without access codes.
-- `manifest.webmanifest` and `icons/` let phones keep the app on the home screen. There is no offline mode.
+- `manifest.webmanifest` and `icons/` let phones keep the app on the home screen. The app needs a connection to open; what you do while it drops is kept and sent later.
 
 After an update: publish the site files first, then run `supabase-setup.sql` in Supabase. The new site also works on the older database, with the new parts off.
 
