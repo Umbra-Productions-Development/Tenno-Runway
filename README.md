@@ -5,6 +5,11 @@ A static web app for running Warframe fashion contests. No accounts and no game 
 - `index.html` is the app.
 - `store.js` keeps each organization in a Supabase database, polling every few seconds. It also draws the first page.
 - `config.js` holds the Supabase project URL and publishable key (both are meant to be public).
+- Short code to watch: the viewers' link also has a code like `RUN-4K2M`, typed on the first page. It opens the same read-only page and stops when the link is turned off.
+- Link previews: `build.py` writes the site address, title and `icons/preview.png` into the page. If you move the site, change `SITE` in `build.py` and build again.
+- A surprise theme stays in the database until the host reveals it: contestants, judges, crew and viewers only receive "Surprise theme" and free or paid. Hosts and co-hosts see it.
+- Rule breaks are decided by the host or by crew with the Rules job, never by a judge or by someone who judges or enters that category.
+- A finished event (Wrap up > Finish the event) is read-only in the database too, except for hosts, who can tick prizes and open it again.
 - `manifest.webmanifest` and `icons/` are the home screen app.
 - `supabase-setup.sql` creates the database part. Run it in the Supabase SQL Editor (again after each update).
 

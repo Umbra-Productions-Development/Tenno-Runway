@@ -108,6 +108,8 @@
     join_started: 'Sign-ups are closed: the show has started.',
     join_in: 'You are already in this event.',
     no_cats: 'Pick at least one category.',
+    ev_done: 'This event is finished, so it can\u2019t change. The host can open it again.',
+    vote_guest: 'There is no vote on this look.',
     vote_off: 'The audience votes are off.',
     vote_over: 'The audience votes are closed.',
     vote_wait: 'Voting opens with the first look on stage.',
@@ -222,7 +224,7 @@
       loaded = true;
       for (const op of pending.values()) { const m = coll(op.coll); op.data == null ? m.delete(op.id) : m.set(op.id, clone(op.data)) }   // changes this device never got to send
       resolveDb(db); if (!VIEW) { addObs(); addChk(); addVote() }
-      if (dbV < 5 && isCoKey({ m: res.me && res.me.m, acc })) setTimeout(() => toast('The database is on an older version. Run supabase-setup.sql again in Supabase.'), 2500);
+      if (dbV < 6 && isCoKey({ m: res.me && res.me.m, acc })) setTimeout(() => toast('The database is on an older version. Run supabase-setup.sql again in Supabase.'), 2500);
     } else changed.forEach(emit);
     mine.update();
     setTimeout(() => obsShow(), 50);
@@ -365,7 +367,7 @@
     show: !!SHOW, view: !!VIEW,
     get v() { return dbV }, get offline() { return offline }, get lastPull() { return lastPull }, get fault() { return offline ? fault : '' }, voteWaits: (kind, k) => vq.has(vSlot(kind, k)), get expires() { return expires }, get hasRec() { return hasRec },
     waiting: path => offline && pending.has(path),                                             // saved here, not sent yet
-    link: async (ev, on) => { const r = await rpc('wf_link', { p_key: KEY, p_ev: ev, p_on: on }); return { on: r.on, url: r.key ? location.origin + location.pathname + '?show=' + r.key : '' } },
+    link: async (ev, on) => { const r = await rpc('wf_link', { p_key: KEY, p_ev: ev, p_on: on }); return { on: r.on, code: r.code ? r.code.slice(0, 3) + '-' + r.code.slice(3) : '', url: r.key ? location.origin + location.pathname + '?show=' + r.key : '' } },
     joinKey: async (ev, nw) => location.origin + location.pathname + '?join=' + (await rpc('wf_join_key', { p_key: KEY, p_ev: ev, p_new: nw })).key,
     vote,
     code: KEY.length === 11 ? fmtCode(KEY) : '', inst
@@ -425,7 +427,9 @@
     }
   }
   async function joinCode(raw) {
-    const k = normCode(raw);
+    const k = normCode(raw), w = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    // the short code of the viewers' link, read off the stream: RUN-4K2M
+    if (/^RUN.{4}$/.test(w)) { const r = await rpc('wf_watch', { p_code: w }); location.href = location.pathname + '?show=' + r.key; return }
     if (k.length !== 11) throw new Error('Codes look like JDG-7K2M-Q9XR: 3 letters and 8 more characters.');
     const r = await rpc('wf_who', { p_key: k });
     upsert({ k, m: r.m, ev: r.ev, org: r.org || '' });
@@ -452,6 +456,7 @@
   };
   const css = `
 #wfGate{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;display:grid;place-items:start center;padding:var(--sp6) var(--sp4)}
+#wfGate .wfCat .wfGst{border-top:1px solid var(--line);margin-top:var(--sp2);padding-top:var(--sp2)}#wfGate .wfGst[hidden]{display:none!important}
 #wfGate .in{width:min(520px,100%);display:grid;gap:var(--sp4)}
 #wfGate h1{font:700 36px/1.1 Rajdhani,sans-serif;margin:0;color:var(--ink)}
 #wfGate h2{font:700 20px/1.2 Rajdhani,sans-serif;margin:0;color:var(--ink)}
@@ -635,7 +640,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     } } },
       el('h2', { text: 'Join with your code' }),
       el('p', { class: 'hint', text: 'Judges, crew and contestants: the host sends you a code on Discord.' }),
-      el('div', { class: 'row' }, inp, go), err);
+      el('div', { class: 'row' }, inp, go), el('p', { class: 'hint', text: 'Only watching? Type the short code you see on the stream, like RUN-4K2M.' }), err);
   }
 
   // W1: two buttons first; the name and password open under the one you press. W2: one-line password help, the full warning in an (i).
@@ -725,10 +730,10 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
   function joinPage() {
     addCss(); document.body.classList.add('hosted');
     const tok = joins()[SIGN]?.tok || hex(24); setJoin(SIGN, { tok });
-    let info = null, edit = false, sig = '', t = 0, gone_ = 0, pick = new Set(joins()[SIGN].draft?.c || []), nm = joins()[SIGN].draft?.n || '';
+    let info = null, edit = false, sig = '', t = 0, gone_ = 0, pick = new Set(joins()[SIGN].draft?.c || []), gst = new Set(joins()[SIGN].draft?.g || []), nm = joins()[SIGN].draft?.n || '';
     const wrap = el('div', { class: 'in' }), lsw = window.TR && window.TR.sw ? window.TR.sw() : null;
     const g = el('div', { id: 'wfGate' }, wrap); g.dataset.kind = 'join'; document.body.append(g);
-    const draft = () => setJoin(SIGN, { draft: { n: nm, c: [...pick] } });
+    const draft = () => setJoin(SIGN, { draft: { n: nm, c: [...pick], g: [...gst] } });
     const show = (h, ...body) => wrap.replaceChildren(el('div', { class: 'wfTop' }, el('span', { class: 'hint', 'data-notr': true, text: 'Tenno Runway' }), lsw), h, ...body.flat().filter(Boolean));
     const evHead = () => { const e = info.event || {}, when = e.startAt ? new Date(e.startAt).toLocaleString(window.TR && window.TR.lang === 'pt' ? 'pt-BR' : undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : '';
       return [el('h1', { 'data-notr': true, text: e.name || '' }), el('p', { 'data-notr': true, text: [info.org, when].filter(Boolean).join(' \u00b7 ') })] };
@@ -742,22 +747,26 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       const li = (t, own) => el('li', own ? { 'data-notr': true, text: t } : { text: t });
       const about = ab.prizes.length || ab.rules.length ? el('div', { class: 'wfAb' }, ab.prizes.length ? el('div', {}, el('h3', { text: 'Prizes' }), el('ul', {}, ab.prizes.map(x => li(x)))) : null, ab.rules.length ? el('div', {}, el('h3', { text: 'Event rules' }), el('ul', {}, ab.rules.map(x => li(x, ab.own.includes(x))))) : null) : null;
       const go = el('button', { type: 'submit', class: 'wfPri', text: ab.rules.length ? (edit ? 'Agree and send again' : 'Agree and send') : edit ? 'Send again' : 'Send' });
-      const tiles = info.cats.map(({ d, taken }) => {
-        const x = tag(d), left = max[d.id] ? Math.max(0, max[d.id] - taken) : null, cb = el('input', { type: 'checkbox', on: { change: e => { e.target.checked ? pick.add(d.id) : pick.delete(d.id); draft() } } }); cb.checked = pick.has(d.id);
+      // a surprise category that everyone walks in together needs no sign-up, unless it is the only one
+      const together = info.cats.filter(c => c.d.group), list = together.length < info.cats.length ? info.cats.filter(c => !c.d.group) : info.cats;
+      const tiles = list.map(({ d, taken }) => {
+        const x = tag(d), left = max[d.id] ? Math.max(0, max[d.id] - taken) : null, cb = el('input', { type: 'checkbox', on: { change: e => { e.target.checked ? pick.add(d.id) : pick.delete(d.id); gl && (gl.hidden = !e.target.checked); draft() } } }); cb.checked = pick.has(d.id);
+        const gb = info.event.guest && info.event.guest.ask && !(info.event.fun && info.event.fun[d.id]) ? el('input', { type: 'checkbox', on: { change: e => { e.target.checked ? gst.add(d.id) : gst.delete(d.id); draft() } } }) : null; if (gb) gb.checked = gst.has(d.id);
+        const gl = gb && el('label', { class: 'wfGst' }, gb, el('span', {}, el('b', { text: 'Only as a guest' }), el('small', { text: 'You show your look, without a score or a prize.' }))); if (gl) gl.hidden = !pick.has(d.id);
         const wear = el('div', { class: 'wfWear' }); if (x.html) wear.innerHTML = x.html;
         return el('div', { class: 'wfCat' }, el('label', {}, cb, el('span', {}, el('b', { text: x.n }), el('small', { text: x.t || '' }), left == null ? null : el('small', { class: left ? '' : 'full', text: left ? left + (left === 1 ? ' place left' : ' places left') : 'Full: you go on the waiting list' }))),
-          x.html ? el('details', {}, el('summary', { text: 'See what you can wear' }), wear) : null);
+          gl, x.html ? el('details', {}, el('summary', { text: 'See what you can wear' }), wear) : null);
       });
       show(...evHead(), el('form', { class: 'box', on: { submit: async e => {
         e.preventDefault(); err.textContent = ''; const c = info.cats.map(x => x.d.id).filter(x => pick.has(x)); if (!c.length) { err.textContent = MSG.no_cats; return }
         go.disabled = true;
-        try { await rpc('wf_join', { p_join: SIGN, p_tok: tok, p_name: inp.value, p_cats: c }); setJoin(SIGN, { sent: Date.now(), name: info.event.name }); edit = false; sig = ''; await load() } catch (x) { err.textContent = x.message; go.disabled = false }
+        try { await rpc('wf_join', { p_join: SIGN, p_tok: tok, p_name: inp.value, p_cats: c, ...(c.some(x => gst.has(x)) ? { p_guest: c.filter(x => gst.has(x)) } : {}) }); setJoin(SIGN, { sent: Date.now(), name: info.event.name }); edit = false; sig = ''; await load() } catch (x) { err.textContent = x.message; go.disabled = false }
       } } }, el('h2', { text: 'Sign up' }), el('label', { for: 'wfJn', text: 'Your in-game name' }), inp, el('p', { class: 'hint', text: 'Exactly as it shows in Warframe, so the host can invite you.' }),
-        el('div', { class: 'wfCats', role: 'group', 'aria-label': 'Categories you want to enter' }, el('span', { class: 'wfLb', text: 'Categories you want to enter' }), tiles), about, err, el('div', { class: 'row' }, go, edit ? el('button', { type: 'button', text: 'Cancel', on: { click: () => { edit = false; sig = ''; draw() } } }) : null), el('p', { class: 'hint', text: 'Only the host sees this until you are accepted.' })),
+        el('div', { class: 'wfCats', role: 'group', 'aria-label': 'Categories you want to enter' }, el('span', { class: 'wfLb', text: 'Categories you want to enter' }), tiles, together.length && list.length < info.cats.length ? el('p', { class: 'hint', text: 'There is also a surprise theme. Everyone can join it, so there is nothing to pick.' }) : null), about, err, el('div', { class: 'row' }, go, edit ? el('button', { type: 'button', text: 'Cancel', on: { click: () => { edit = false; sig = ''; draw() } } }) : null), el('p', { class: 'hint', text: 'Only the host sees this until you are accepted.' })),
         el('p', { class: 'hint' }, el('a', { href: location.pathname + WELCOME, text: 'I have an access code' })));
     }
     function draw() {
-      const m = info.me, st = m && m.state, s = JSON.stringify([m, info.shut, edit, info.event.name, info.event.startAt, !m || edit ? [info.cats, info.event.rules, info.event.prizes, info.event.awards, info.event.tie] : 0]); if (s === sig) return;
+      const m = info.me, st = m && m.state, s = JSON.stringify([m, info.shut, edit, info.event.name, info.event.startAt, !m || edit ? [info.cats, info.event.guest, info.event.fun, info.event.rules, info.event.prizes, info.event.awards, info.event.tie] : 0]); if (s === sig) return;
       if (sig && (!m || edit) && document.activeElement?.closest?.('#wfGate form')) return;   // never redraw under someone's fingers
       sig = s;
       const mine_ = m && el('p', {}, el('b', { 'data-notr': true, text: m.ign }), ' \u00b7 ' + catsOf(m.cats || []).map(d => T(tag(d).n)).join(', '));
@@ -769,7 +778,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       if (m && !edit && (st === 'new' || st === 'no')) {
         const open = !info.shut;
         return show(...evHead(), el('div', { class: 'box' }, el('h2', { text: st === 'new' ? 'Sent. Now the host answers' : 'The host said no this time' }), mine_, el('p', { text: st === 'new' ? 'This page opens the app by itself when you are accepted. You can close it and come back with the same link on this device.' : 'You can ask them on Discord, or change your sign-up and send it again.' }),
-          open ? el('div', { class: 'row' }, el('button', { type: 'button', text: 'Change my sign-up', on: { click: () => { edit = true; nm = m.ign; pick = new Set(m.cats); sig = ''; draw() } } })) : null));
+          open ? el('div', { class: 'row' }, el('button', { type: 'button', text: 'Change my sign-up', on: { click: () => { edit = true; nm = m.ign; pick = new Set(m.cats); gst = new Set(Object.keys(m.guest || {})); sig = ''; draw() } } })) : null));
       }
       if (info.shut) return show(...evHead(), el('div', { class: 'box' }, el('h2', { text: MSG['join_' + info.shut] }), el('p', { text: st === 'gone' ? 'You are no longer on the list. Ask the host.' : 'If the host gave you a code, use it on the start page.' }), el('div', { class: 'row' }, el('button', { type: 'button', text: 'I have an access code', on: { click: () => { location.href = location.pathname + WELCOME } } }))));
       form();

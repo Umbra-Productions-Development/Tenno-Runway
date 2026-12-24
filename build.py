@@ -13,10 +13,16 @@ i18n_a = s.find('<script id="i18n">'); i18n_b = s.find('</script>', i18n_a) + le
 i18n = s[i18n_a:i18n_b] if i18n_a >= 0 else ''
 if i18n: s = s[:i18n_a] + '<!--I18N-->' + s[i18n_b:]
 
+SITE = 'https://umbra-productions-development.github.io/Tenno-Runway/'
+TITLE = 'Tenno Runway: fashion contests in your dojo'
+ABOUT = 'Sign up, get called on stage, vote for the looks you love and see who wins, live.'
+
 EDITS = [
     ('<meta name="viewport" content="width=device-width, initial-scale=1">',
      '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
      '<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#0b1f22">\n<link rel="icon" href="icons/icon-192.png">\n<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">\n<meta name="apple-mobile-web-app-title" content="Runway">\n'
+     # what Discord and others show for a link to the site. The picture needs a full address, so change SITE if the site moves.
+     f'<meta name="description" content="{ABOUT}">\n<meta property="og:type" content="website">\n<meta property="og:site_name" content="Tenno Runway">\n<meta property="og:title" content="{TITLE}">\n<meta property="og:description" content="{ABOUT}">\n<meta property="og:url" content="{SITE}">\n<meta property="og:image" content="{SITE}icons/preview.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="A runway with a star above it, and the words Tenno Runway">\n<meta name="twitter:card" content="summary_large_image">\n'
      '<script src="config.js"></script>\n<script src="store.js"></script>'),
     ('share the page with them with at least Contributor access.',
      'send them their access code. They type it on the first page of this site.'),
