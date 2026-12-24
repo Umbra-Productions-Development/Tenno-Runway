@@ -522,6 +522,7 @@ body.hosted header .brand[data-wf]:focus-visible{outline:2px solid var(--cyan);o
 #wfGate .wfCat>label>span{display:grid;gap:2px;min-width:0}
 #wfGate .wfCat small{color:var(--dim);font-size:13px}#wfGate .wfCat small.full{color:var(--unk)}
 #wfGate .wfCat summary{cursor:pointer;padding:0 var(--sp3) var(--sp3);font-size:14px;color:var(--cyan)}
+#wfGate .wfAb{display:grid;gap:var(--sp3);border:1px solid var(--line);border-radius:var(--r1);padding:var(--sp3) var(--sp4)}#wfGate .wfAb h3{margin:0 0 var(--sp1);font-size:16px}#wfGate .wfAb ul{margin:0;padding-left:1.2em;display:grid;gap:var(--sp1);overflow-wrap:anywhere}
 #wfGate .wfWear{padding:0 var(--sp3) var(--sp3);display:grid;gap:var(--sp2)}
 #wfGate .box.ok_{border-color:var(--ok)}#wfGate .wfTop .hint{color:var(--dim);font-weight:600}
 #wfGate a{color:var(--cyan)}#wfGate a.btn{color:var(--ink);justify-content:space-between}
@@ -736,7 +737,11 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     function form() {
       const inp = el('input', { id: 'wfJn', maxlength: 40, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', required: true, on: { input: e => { nm = e.target.value; draft() } } }); inp.value = nm;
       const err = el('p', { class: 'err', role: 'alert' }), max = info.event.signup?.max || {};
-      const go = el('button', { type: 'submit', class: 'wfPri', text: edit ? 'Send again' : 'Send' });
+      // prizes and event rules come before the button; signing up is agreeing to them
+      const ab = window.wfJoin ? window.wfJoin(info.event, info.cats.map(c => c.d)) : { prizes: [], rules: [], own: [] };
+      const li = (t, own) => el('li', own ? { 'data-notr': true, text: t } : { text: t });
+      const about = ab.prizes.length || ab.rules.length ? el('div', { class: 'wfAb' }, ab.prizes.length ? el('div', {}, el('h3', { text: 'Prizes' }), el('ul', {}, ab.prizes.map(x => li(x)))) : null, ab.rules.length ? el('div', {}, el('h3', { text: 'Event rules' }), el('ul', {}, ab.rules.map(x => li(x, ab.own.includes(x))))) : null) : null;
+      const go = el('button', { type: 'submit', class: 'wfPri', text: ab.rules.length ? (edit ? 'Agree and send again' : 'Agree and send') : edit ? 'Send again' : 'Send' });
       const tiles = info.cats.map(({ d, taken }) => {
         const x = tag(d), left = max[d.id] ? Math.max(0, max[d.id] - taken) : null, cb = el('input', { type: 'checkbox', on: { change: e => { e.target.checked ? pick.add(d.id) : pick.delete(d.id); draft() } } }); cb.checked = pick.has(d.id);
         const wear = el('div', { class: 'wfWear' }); if (x.html) wear.innerHTML = x.html;
@@ -748,11 +753,11 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
         go.disabled = true;
         try { await rpc('wf_join', { p_join: SIGN, p_tok: tok, p_name: inp.value, p_cats: c }); setJoin(SIGN, { sent: Date.now(), name: info.event.name }); edit = false; sig = ''; await load() } catch (x) { err.textContent = x.message; go.disabled = false }
       } } }, el('h2', { text: 'Sign up' }), el('label', { for: 'wfJn', text: 'Your in-game name' }), inp, el('p', { class: 'hint', text: 'Exactly as it shows in Warframe, so the host can invite you.' }),
-        el('div', { class: 'wfCats', role: 'group', 'aria-label': 'Categories you want to enter' }, el('span', { class: 'wfLb', text: 'Categories you want to enter' }), tiles), err, el('div', { class: 'row' }, go, edit ? el('button', { type: 'button', text: 'Cancel', on: { click: () => { edit = false; sig = ''; draw() } } }) : null), el('p', { class: 'hint', text: 'Only the host sees this until you are accepted.' })),
+        el('div', { class: 'wfCats', role: 'group', 'aria-label': 'Categories you want to enter' }, el('span', { class: 'wfLb', text: 'Categories you want to enter' }), tiles), about, err, el('div', { class: 'row' }, go, edit ? el('button', { type: 'button', text: 'Cancel', on: { click: () => { edit = false; sig = ''; draw() } } }) : null), el('p', { class: 'hint', text: 'Only the host sees this until you are accepted.' })),
         el('p', { class: 'hint' }, el('a', { href: location.pathname + WELCOME, text: 'I have an access code' })));
     }
     function draw() {
-      const m = info.me, st = m && m.state, s = JSON.stringify([m, info.shut, edit, info.event.name, info.event.startAt, !m || edit ? info.cats : 0]); if (s === sig) return;
+      const m = info.me, st = m && m.state, s = JSON.stringify([m, info.shut, edit, info.event.name, info.event.startAt, !m || edit ? [info.cats, info.event.rules, info.event.prizes, info.event.awards, info.event.tie] : 0]); if (s === sig) return;
       if (sig && (!m || edit) && document.activeElement?.closest?.('#wfGate form')) return;   // never redraw under someone's fingers
       sig = s;
       const mine_ = m && el('p', {}, el('b', { 'data-notr': true, text: m.ign }), ' \u00b7 ' + catsOf(m.cats || []).map(d => T(tag(d).n)).join(', '));

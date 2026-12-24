@@ -32,7 +32,7 @@ How people get in:
   and its extra powers allow. A judge saves only their own scores, never in a locked category or one they enter.
   Nobody changes their own roles or names. Hosts and co-hosts see the codes and the Audit log; others don't.
 - Check-in: contestants check themselves in under My role; ushers and queue helpers (unless the host turns it off) and anyone with the Check-in power
-  can mark people Here. From Twitch chat, `!here` checks in the chatter (Twitch name = in-game name) and mods can type `!checkin Name`:
+  can mark people Here. From Twitch chat, `!here` checks in the chatter: contestant, judge or crew (Twitch name = in-game name) and mods can type `!checkin Name`:
   Stream setup > Streamer.bot has a ready-made C# code with the event's private check-in key (New key cancels the old one).
   The database checks this too (wf_checkin_key, wf_checkin, column wf_rooms.chk): re-run `supabase-setup.sql` after this update.
 - Viewers' link (Audience screen > Viewers' link, host and co-hosts): `?show=...` opens only the Audience screen of one event. No code, read-only, and it can be turned off.
@@ -50,6 +50,9 @@ How people get in:
   (stored in the event itself, `event.own`); the database scores each event with its own version.
 - When a judge has to leave, finished and locked categories keep their scores. In an unfinished one they stop counting, for everyone and in the database too (`run.left`, `run.jx`, `run.panel`).
 - Viewers get no scores for the last 3 looks (Event > Place and timings > Viewers see the scores), and no audience average reaches a judge before the category is locked.
+- Prizes, event rules and what happens with a tie are part of the event (`event.rules`, `event.awards`, `event.tie`), so people see them before they sign up. The tie rule locks when the show starts.
+- A judge can sit one look out; the database leaves them out of that average. Award votes and tie picks are only seen by the host and by who made them until the host settles them.
+- Places never skip: a shared 2nd place is followed by a 3rd.
 - Without connection, votes and scores wait on the device and are sent later. The database refuses what was closed or locked in the meantime.
 - Practice show (New event > Practice show): made-up people and judges that score by themselves. Delete practice removes everything it made.
 - Backup: Results > Export > Backup saves an event as a file; New event > From a backup adds it back as a new event, without access codes.
@@ -61,4 +64,4 @@ After an update: publish the site files first, then run `supabase-setup.sql` in 
 
 - `src/app.html` is the source of the app; `python build.py src/app.html index.html` makes `index.html`. Never edit `index.html` by hand.
 - `tests/` plays the show before an update, with the real `supabase-setup.sql` in a throwaway database on your own computer. It never touches the live one.
-  Needs Node.js and Chrome or Edge, and `supabase-setup.sql` next to `index.html`. In `tests`: `npm install` once, then `npm test` (about a minute and a half), or `npm test -- db` for one part.
+  Needs Node.js and Chrome or Edge, and `supabase-setup.sql` next to `index.html`. In `tests`: `npm install` once, then `npm test` (about five minutes), or `npm test -- db` for one part.
