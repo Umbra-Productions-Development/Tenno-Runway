@@ -27,6 +27,9 @@ How people get in:
   An organization is deleted 30 days after its last change, or right away when a host deletes it (the X next to it under My role > On this device).
 - The start page (join with a code, sign in, or start an organization) lives at `#welcome`. The bare site address goes there when the device has no organization or code yet, otherwise straight to the app.
   Clicking "Tenno Runway" in the top bar opens it; Back to the app, Esc or the browser's Back return to the page you were on. Changing the language keeps the page.
+- Each browser tab has its own access: open the start page in a new tab (Ctrl + click, or the middle button on "Tenno Runway"; on a phone, long press on Start page in the `···` menu) and use another code there;
+  the first tab doesn't change. A reload or a duplicated tab keeps that tab's access, and page links opened in a new tab keep it too. A new tab on the plain site address opens with the access picked last.
+  Removing an access from the device signs it out in every tab of that browser.
 - Settings (bottom of the side menu, the `···` menu on phones, the gear on the viewers' link) keeps language and theme on that device only (`tr-lang`, `tr-theme`). The start page and the sign-up page keep their own EN | PT switch.
 - Stream setup (hosts) shows a read-only overlay link for an OBS Browser Source (`?view=...#overlay-clear`). It can't change anything, and New link cancels the old one.
   "Overlay for" above the link adds one card for a role (`&for=j` judges, `p` contestants, `cam` camera, `que` queue helper, `ush` usher), so each OBS source can show a different role.

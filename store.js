@@ -48,9 +48,15 @@
   // ---------- keys on this device: [{k, m, ev, org, who, ev_name, at}], one active
   const keys = () => LS.get('wf-keys', []);
   const setKeys = l => LS.set('wf-keys', l.slice(0, 20));
-  const activeK = () => LS.get('wf-active', '');
+  // Each browser tab has its own active access (wf-tab in sessionStorage: it survives a reload, other tabs never see it).
+  // wf-active is the access chosen last on this device: a new tab on the plain address opens with it.
+  const SS = {
+    get(k) { try { return sessionStorage.getItem(k) } catch (e) { return null } },
+    set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v) } catch (e) {} }
+  };
+  const setActive = k => { SS.set('wf-tab', k); LS.set('wf-active', k) };
   function upsert(entry) { const l = keys().filter(x => x.k !== entry.k); const old = keys().find(x => x.k === entry.k) || {}; l.unshift({ ...old, ...entry, at: Date.now() }); setKeys(l) }
-  function dropKey(k) { try { Object.keys(localStorage).filter(x => x.startsWith('wf-out|' + k + '|')).forEach(x => localStorage.removeItem(x)) } catch (e) {} setKeys(keys().filter(x => x.k !== k)); if (activeK() === k) LS.set('wf-active', '') }
+  function dropKey(k) { try { Object.keys(localStorage).filter(x => x.startsWith('wf-out|' + k + '|') || x.endsWith('|' + k)).forEach(x => localStorage.removeItem(x)) } catch (e) {} setKeys(keys().filter(x => x.k !== k)); if (LS.get('wf-active', '') === k) LS.set('wf-active', ''); if (SS.get('wf-tab') === k) SS.set('wf-tab', '') }
 
   // Earlier versions kept an organizer secret per event link: those become organizer keys here.
   (() => {
@@ -66,18 +72,49 @@
   const VIEW = SHOW || (/^[a-f0-9]{48}$/.test(QS.get('view') || '') ? QS.get('view') : '');
   // A sign-up link (?join=...) opens a page of its own (joinPage); whatever else this device is signed in to stays out of it.
   const SIGN = !VIEW && /^[a-f0-9]{32}$/.test(QS.get('join') || '') ? QS.get('join') : '';
+  // The app keeps what belongs to one tab (role, judge, event) or to one access (own votes, notices already read) here instead of localStorage.
+  // Tab values are also written to localStorage, only as the starting point of the next new tab.
+  const perKey = k => me && /^(wf-myv|tr-cx|tr-rules|wf-mv)\|/.test(k) ? k + '|' + KEY : '';
+  const TAB = window.wfTab = {
+    getItem(k) { const p = perKey(k), v = p ? null : SS.get(k); return v != null ? v : localStorage.getItem(p || k) },
+    setItem(k, v) { const p = perKey(k); if (!p) SS.set(k, v); LS.raw(p || k, v) },
+    removeItem(k) { const p = perKey(k); if (!p) SS.set(k, null); LS.raw(p || k, null) }
+  };
+  // A duplicated tab starts with a copy of the first tab's sessionStorage. wf-open is only there while a page is open, so finding it means this is a copy:
+  // it keeps the access, but gets its own id (fcw-dev), or both tabs would think they run the show.
+  const COPY = SS.get('wf-open') === '1';
+  SS.set('wf-open', '1');
+  addEventListener('pagehide', () => SS.set('wf-open', null)); addEventListener('pageshow', () => SS.set('wf-open', '1'));
+  if (COPY) SS.set('fcw-dev', null);
+  // A page link opened in a new tab keeps the access of the tab it came from.
+  const NEXT = 'wf-next', hand = e => { if (KEY && !VIEW && e.target.closest?.('a[href^="#"]') && (e.type !== 'click' || e.ctrlKey || e.metaKey || e.shiftKey)) LS.set(NEXT, { k: KEY, at: Date.now() }) };
+  ['click', 'auxclick', 'contextmenu'].forEach(t => document.addEventListener(t, hand, true));
+  function tabKey() {
+    const start = location.hash === '#welcome', next = LS.get(NEXT, null);
+    let k = COPY && start ? null : SS.get('wf-tab');
+    if (k == null) {
+      if (start) { SS.set('wf-tab', null); return '' }                          // a new tab on the start page has no access until one is picked there
+      k = next && Date.now() - next.at < 12e4 && document.referrer.split('#')[0] === location.href.split('#')[0] ? next.k : LS.get('wf-active', '');
+      if (next) LS.raw(NEXT, null);
+    }
+    const x = keys().find(x => x.k === k) || (k && keys().find(x => x.was === k));   // was: the key before a password change
+    if (x) SS.set('wf-tab', x.k);
+    return x ? x.k : '';
+  }
   if (SHOW) { POLL = 10000; try { if (location.hash !== '#board' && location.hash !== '#prefs') history.replaceState(null, '', location.pathname + location.search + '#board') } catch (e) {} }
   if (VIEW) {
-    LS.raw('fcw-role', ''); LS.raw('fcw-ev', QS.get('ev') || '');
+    SS.set('fcw-role', ''); SS.set('fcw-ev', QS.get('ev') || '');
     if (!(SHOW && location.hash === '#prefs') && !/^#(overlay|overlay-clear|board)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search + '#overlay-clear') } catch (e) {} }
   }
-  const me = VIEW || SIGN ? null : keys().find(x => x.k === activeK()) || null;
+  const TABK = VIEW || SIGN ? '' : tabKey(), me = TABK ? keys().find(x => x.k === TABK) || null : null;
+  let meNow = me;   // the same, kept up to date (describe)
   const KEY = VIEW || (me ? me.k : '');
   // Tell the app who this device is before it starts (it reads these once at load).
   if (me) {
-    LS.raw('fcw-role', me.m || '');
-    if (/^j-/.test(me.m)) LS.raw('fcw-judge', me.m.slice(2));
-    if (me.ev) LS.raw('fcw-ev', me.ev);
+    TAB.setItem('fcw-role', me.m || '');
+    if (/^j-/.test(me.m)) TAB.setItem('fcw-judge', me.m.slice(2));
+    if (me.ev) TAB.setItem('fcw-ev', me.ev);
+    ['fcw-judge', 'fcw-ev'].forEach(k => { const v = TAB.getItem(k); if (v != null) SS.set(k, v) });   // from here on, what other tabs pick stays out of this one
   }
 
   // ---------- Supabase calls (plain fetch, no library)
@@ -191,9 +228,26 @@
     let who = meRes.acc && meRes.acc.ign ? String(meRes.acc.ign).trim() : '';
     if (who) {} else if (/^[jp]-/.test(m)) who = coll('people').get(m.slice(2))?.ign || '';
     else if (/^c-/.test(m)) { for (const r of coll('runs').values()) { const c = (r.crew || []).find(x => 'c-' + x.id === m); if (c) { who = c.ign || ''; break } } }
-    upsert({ k: KEY, m, ev, org: orgName, who, acc: meRes.acc || null, evName: ev ? coll('events').get(ev)?.name || '' : '' });
-    LS.set('wf-active', KEY);
+    if (!onDevice()) return;
+    meNow = { ...meNow, k: KEY, m, ev, org: orgName, who, acc: meRes.acc || null, evName: ev ? coll('events').get(ev)?.name || '' : '' };
+    upsert(meNow);
   }
+
+  // Another tab may have removed this access from the device, or changed the organization's password: this tab follows.
+  function onDevice() {
+    if (VIEW || !KEY || gone) return true;
+    const l = keys(), nx = l.find(x => x.was === KEY);
+    if (l.some(x => x.k === KEY)) return true;
+    if (nx) { gone = true; clearTimeout(timer); SS.set('wf-tab', nx.k); location.reload(); return false }
+    if (l.length >= 20) { upsert(meNow); return true }                            // pushed out by newer ones, not removed
+    signedOut(); return false;
+  }
+  async function signedOut() {
+    gone = true; clearTimeout(timer); SS.set('wf-tab', '');
+    let dead = false; try { await rpc('wf_who', { p_key: KEY }) } catch (e) { dead = e.code === 'bad_key' }
+    gate(dead ? 'lost' : 'off', meNow);
+  }
+  addEventListener('storage', e => { if (e.key === 'wf-keys' || e.key === null) onDevice() });
 
   async function pull(full) {
     const res = await rpc('wf_pull', { p_key: KEY, p_since: full ? 0 : since });
@@ -309,7 +363,7 @@
 
   async function loop() {
     clearTimeout(timer);
-    if (gone) return;
+    if (gone || !onDevice()) return;
     if (loaded) for (const k of pending.keys()) if (!inflight.has(k)) start(k);   // the first read comes first, so old changes land on the newest copy
     try { polls++; const f = forceFull || polls % FULL_EVERY === 1; forceFull = false; again = false; await pull(f); lastPull = Date.now(); dispatchEvent(new Event('wf-pull')); if (!pending.size) setOffline(false); vFlush() }
     catch (e) {
@@ -384,7 +438,7 @@
   };
 
   // ---------- switching keys: always a fresh page, so nothing from the last organization stays on screen
-  function useKey(k, m) { LS.set('wf-active', k); setHash('#' + homeOf(m)); location.reload() }
+  function useKey(k, m) { setActive(k); setHash('#' + homeOf(m)); location.reload() }
 
   // ---------- the start page has its own address, #welcome (GitHub Pages serves one file, so a hash stands in for /welcome).
   // Opening it from the app adds a history entry, so the browser's Back (and "Back to the app") return to the same page.
@@ -440,7 +494,7 @@
     if (!VIEW && lostTry < 1) { lostTry++; clearTimeout(timer); timer = setTimeout(loop, 4000); return }  // a code moving to another of the person's roles can be missing for a moment
     gone = true; clearTimeout(timer);
     if (VIEW) { addCss(); document.body.append(el('div', { id: 'wfGate' }, el('div', { class: 'in' }, el('h1', { text: SHOW ? 'This link is off' : 'This overlay link no longer works' }), el('p', { text: SHOW ? 'The host turned off the viewers\u2019 link of this event.' : 'Copy the new link from Stream setup in Tenno Runway.' })))); return }
-    const was = keys().find(x => x.k === KEY) || me;
+    const was = keys().find(x => x.k === KEY) || meNow;
     dropKey(KEY); gate('lost', was);
   }
   function changed_(from, to) {
@@ -497,11 +551,12 @@
 .wfKeys .go small{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wfKeys .rm{width:var(--h);min-width:var(--h);padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--dim);background:transparent}
 #wfGate .wfKeys .rm{width:auto;height:auto;padding:0}
+#wfGate .wfKeys .go[aria-current=true]{cursor:pointer}
 #wfGate .wfKeys .go{height:auto;padding:var(--sp2) var(--sp3)}
 #wfMine{display:grid;gap:var(--sp3);margin-bottom:var(--sp4);max-width:520px}
 #wfMine .lbl{font-size:13px;color:var(--dim);font-weight:600}
 .wfKeys .rm.del:hover,.wfKeys .rm.del:focus-visible{color:var(--bad);border-color:var(--bad)}
-body.hosted header .brand[data-wf]{cursor:pointer;border-radius:var(--r1)}
+body.hosted header .brand[data-wf]{cursor:pointer;text-decoration:none;border-radius:var(--r1)}
 body.hosted header .brand[data-wf]:hover{color:var(--cyan)}
 body.hosted header .brand[data-wf]:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
 #wfGate button.wfLink,#wfMine button.wfLink{all:unset;box-sizing:border-box;cursor:pointer;color:var(--cyan);font-size:13px;min-height:var(--h);display:inline-flex;align-items:center;justify-self:start}
@@ -563,7 +618,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
     const draw = () => {
       ul.replaceChildren(...keys().map(x => {
         const [a, b] = keyLine(x), cur = KEY && x.k === KEY && !gone;
-        const go = el('button', { type: 'button', class: 'go', 'aria-current': cur ? 'true' : false, title: cur ? 'You are using this one' : 'Switch to this', on: { click: () => { if (!cur) onPick(x) } } },
+        const go = el('button', { type: 'button', class: 'go', 'aria-current': cur ? 'true' : false, title: cur ? 'You are using this one' : 'Switch to this', on: { click: () => { if (!cur) onPick(x); else if (startOpen()) backToApp() } } },
           el('b', { text: a }), el('small', { text: b }));
         const host = x.m === 'org';
         const rm = el('button', { type: 'button', class: host ? 'rm del' : 'rm', title: host ? 'Delete this organization' : 'Remove from this device',
@@ -614,7 +669,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       try {
         const r = await rpc('wf_set_password', { p_key: KEY, p_password: pw, p_out: out }); hasRec = true;
         const go = () => { if (r.key !== KEY) useKey(r.key, 'org'); else closed() };
-        if (r.key !== KEY) { const old = KEY; upsert({ k: r.key, m: 'org', org: orgName, ev: '' }); setKeys(keys().filter(x => x.k !== old)); LS.set('wf-active', r.key); gone = true; clearTimeout(timer) }
+        if (r.key !== KEY) { const old = KEY; gone = true; clearTimeout(timer); upsert({ k: r.key, m: 'org', org: orgName, ev: '', was: old }); setKeys(keys().filter(x => x.k !== old)); setActive(r.key) }
         toast(pw ? 'Password changed' : 'Recovery code ready');
         box.replaceChildren(recBox(r.rec, orgName, go, 'h3'));
       } catch (e) { err.textContent = e.message; if (!err.isConnected) toast(e.message) }
@@ -700,12 +755,13 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
         : w.m ? ['Your role was removed', 'The host of ' + org + ' removed your ' + role.toLowerCase() + ' role' + (whoEv ? ' (' + whoEv + ')' : '') + ', or made you a new code. This code no longer works. If that\u2019s a mistake, ask the host for a new code.']
         : ['That access no longer works', 'The host removed this code, or the organization was deleted after ' + TTL_DAYS + ' days without changes. Ask the host for a new code.'],
       changed: ['Your access changed', 'The host changed your roles' + (detail && detail.label ? '. You are now: ' + detail.label : '') + '. Continue to open the app with them.'],
+      off: ['This access was removed', 'It was removed from this device in another tab. Pick another access or type a code to go on.'],
       closed: ['Organization deleted', 'Everything in it was deleted. Thanks for running the show!'],
       error: ['Can\u2019t open this', detail || 'Something went wrong.'],
       setup: ['Almost ready', 'This copy of the app isn\u2019t connected to a database yet.']
     }[kind];
     let body;
-    if (kind === 'start' || kind === 'lost' || kind === 'closed') { if (location.hash !== WELCOME) setHash(WELCOME) }
+    if (['start', 'lost', 'off', 'closed'].includes(kind)) { if (location.hash !== WELCOME) setHash(WELCOME) }
     if (kind === 'changed') body = [el('div', { class: 'row' }, el('button', { type: 'button', class: 'wfPri', text: 'Continue', on: { click: () => useKey(KEY, detail.to) } }))];
     else if (kind === 'setup') body = [el('div', { class: 'box' }, el('p', { text: 'Open config.js and paste your Supabase project URL and publishable key, then reload.' }), el('code', { text: "window.TENNO_RUNWAY_CONFIG = { url: 'https://\u2026.supabase.co', key: 'sb_publishable_\u2026' };" }))];
     else {
@@ -771,7 +827,7 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
       sig = s;
       const mine_ = m && el('p', {}, el('b', { 'data-notr': true, text: m.ign }), ' \u00b7 ' + catsOf(m.cats || []).map(d => T(tag(d).n)).join(', '));
       if (st === 'in' && m.code) { clearTimeout(t); const k = normCode(m.code);
-        const enter = async () => { clearTimeout(t); try { const w = await rpc('wf_who', { p_key: k }); setJoin(SIGN, null); upsert({ k, m: w.m, ev: w.ev, org: w.org || '', who: m.ign, evName: info.event.name }); LS.set('wf-active', k); location.replace(location.pathname + '#role') } catch (e) { toast(e.message); t = setTimeout(enter, 5000) } };
+        const enter = async () => { clearTimeout(t); try { const w = await rpc('wf_who', { p_key: k }); setJoin(SIGN, null); upsert({ k, m: w.m, ev: w.ev, org: w.org || '', who: m.ign, evName: info.event.name }); setActive(k); location.replace(location.pathname + '#role') } catch (e) { toast(e.message); t = setTimeout(enter, 5000) } };
         show(...evHead(), el('div', { class: 'box ok_' }, el('h2', { text: 'You\u2019re in!' }), mine_, el('p', { text: 'Your access code, for another device:' }), el('div', { class: 'wfRec', 'data-notr': true, text: fmtCode(k) }), el('div', { class: 'row' }, el('button', { type: 'button', class: 'wfPri', text: 'Open my page', on: { click: enter } }))));
         t = setTimeout(enter, 6000); return }
       if (st === 'in' || (st === 'gone' && gone_ < 4)) return show(...evHead(), el('div', { class: 'box' }, el('h2', { text: 'Getting you in\u2026' })));
@@ -949,13 +1005,12 @@ body.hosted #roleOut,body.hosted #roleAlt,body.hosted #roleWho,body.hosted [data
 
   // The Tenno Runway name in the top bar opens the start page (join with another code, switch or start an organization).
   function addBrand() {
-    const b = document.querySelector('header .brand');
-    if (!b || b.dataset.wf) return;
-    b.dataset.wf = '1';
-    Object.assign(b, { tabIndex: 0, title: 'Start page' }); b.setAttribute('role', 'link');
-    const open = () => openStart(true);
-    b.addEventListener('click', open);
-    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } });
+    const was = document.querySelector('header .brand');
+    if (!was || was.dataset.wf) return;
+    // A real link, so Ctrl + click, the middle button and "Open in new tab" work: that tab can use another access.
+    const b = el('a', { class: 'brand', 'data-wf': '1', href: location.pathname + WELCOME, title: 'Start page', text: was.textContent });
+    b.addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); openStart(true) });
+    was.replaceWith(b);
   }
 
   function boot() {
