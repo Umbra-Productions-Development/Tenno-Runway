@@ -33,12 +33,13 @@ How people get in:
   The link also carries the language (`&lang=pt` or `en`): the overlay in OBS uses the language the page had when the link was copied.
 - One person, one code: everyone in an event with the same in-game name is one person (for example a judge who also runs camera).
   Their code opens all their roles; its 3 letters show the main one (judge, then crew, then contestant). Nobody judges a category they enter.
-- Extra powers per person (pencil next to their name on People): Times and phases, People, Run the show, Categories and item rules, Co-host
+- Permissions per person (pencil next to their name on People): Check-in, Times and phases, People, Run the show, Categories and item rules, Co-host.
+  Each one is never (red), role default (grey) or always (green). Red wins over the person's roles, in the database too (re-run `supabase-setup.sql`, version 7). Co-host includes the others
   (everything the host can do, codes included, except deleting the organization).
 - The database checks every save, not only the app: each code can change only what its roles' pages (My role > What each role sees)
-  and its extra powers allow. A judge saves only their own scores, never in a locked category or one they enter.
+  and its permissions allow. A judge saves only their own scores, never in a locked category or one they enter.
   Nobody changes their own roles or names. Hosts and co-hosts see the codes and the Audit log; others don't.
-- Check-in: contestants check themselves in under My role; ushers and queue helpers (unless the host turns it off) and anyone with the Check-in power
+- Check-in: contestants check themselves in under My role; ushers and queue helpers (unless Check-in is red for them) and anyone with the Check-in power
   can mark people Here. From Twitch chat, `!here` checks in the chatter: contestant, judge or crew (Twitch name = in-game name) and mods can type `!checkin Name`:
   Stream setup > Streamer.bot has a ready-made C# code with the event's private check-in key (New key cancels the old one).
   The database checks this too (wf_checkin_key, wf_checkin, column wf_rooms.chk): re-run `supabase-setup.sql` after this update.

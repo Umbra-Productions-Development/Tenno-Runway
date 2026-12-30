@@ -224,7 +224,7 @@
       loaded = true;
       for (const op of pending.values()) { const m = coll(op.coll); op.data == null ? m.delete(op.id) : m.set(op.id, clone(op.data)) }   // changes this device never got to send
       resolveDb(db); if (!VIEW) { addObs(); addChk(); addVote() }
-      if (dbV < 6 && isCoKey({ m: res.me && res.me.m, acc })) setTimeout(() => toast('The database is on an older version. Run supabase-setup.sql again in Supabase.'), 2500);
+      if (dbV < 7 && isCoKey({ m: res.me && res.me.m, acc })) setTimeout(() => toast('The database is on an older version. Run supabase-setup.sql again in Supabase.'), 2500);
     } else changed.forEach(emit);
     mine.update();
     setTimeout(() => obsShow(), 50);
