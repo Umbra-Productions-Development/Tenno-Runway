@@ -7,7 +7,7 @@ async function seed(srv, opt = {}) {
   const o = await srv.rpc('wf_new_org', { p_name: 'Test clan', p_password: 'password1' });
   const put = (c, i, d) => srv.rpc('wf_put', { p_key: o.key, p_coll: c, p_id: i, p_data: d });
   const now = Date.now();
-  await put('categories', 'c1', { id: 'c1', name: 'Halloween', tier: 'free', theme: 'Costume night', base: 'all', rules: {}, items: [], created: 1 });
+  await put('categories', 'c1', { id: 'c1', name: 'Halloween', tier: 'free', theme: 'Costume night', base: 'all', pr: 1, rules: {}, items: [], created: 1 });
   await put('categories', 'c2', { id: 'c2', name: 'Neon cyberpunk', tier: 'paid', theme: 'Bright lights', base: 'all', rules: {}, items: [], created: 2, show: true });
   const d = new Date(now), p2 = x => String(x).padStart(2, '0');
   await put('events', 'ev1', { id: 'ev1', name: 'Winter runway', cats: ['c1', 'c2'], date: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, start: '20:00', end: '23:00',
