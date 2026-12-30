@@ -371,6 +371,8 @@
       if (e.code === 'bad_key') { lost(); return }
       if (e.retry) { if (isBeat(k)) pending.delete(k); setOffline(true); return } // stays pending, retried on the next poll
       done(k); forceFull = true;      // refused: the next poll fetches everything and puts the server copy back
+      console.warn('Not saved:', k, e.code || e.message);   // for a problem report: no keys or codes in it
+      if (k.startsWith('log/')) return;                     // a line of the history, not the person's change: nothing for them to do
       toast(e.message); throw e;
     }).finally(() => inflight.delete(k));
     inflight.set(k, p); return p;
