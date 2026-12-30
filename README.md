@@ -26,7 +26,8 @@ How people get in:
 - Limits: 20 wrong codes or 10 wrong passwords per 10 minutes per connection, and 200 organizations in all.
   An organization is deleted 30 days after its last change, or right away when a host deletes it (the X next to it under My role > On this device).
 - The start page (join with a code, sign in, or start an organization) lives at `#welcome`. The bare site address goes there when the device has no organization or code yet, otherwise straight to the app.
-  Clicking "Tenno Runway" in the top bar opens it; Back to the app, Esc or the browser's Back return to the page you were on. Switching EN | PT keeps the page.
+  Clicking "Tenno Runway" in the top bar opens it; Back to the app, Esc or the browser's Back return to the page you were on. Changing the language keeps the page.
+- Settings (bottom of the side menu, the `···` menu on phones, the gear on the viewers' link) keeps language and theme on that device only (`tr-lang`, `tr-theme`). The start page and the sign-up page keep their own EN | PT switch.
 - Stream setup (hosts) shows a read-only overlay link for an OBS Browser Source (`?view=...#overlay-clear`). It can't change anything, and New link cancels the old one.
   "Overlay for" above the link adds one card for a role (`&for=j` judges, `p` contestants, `cam` camera, `que` queue helper, `ush` usher), so each OBS source can show a different role.
   The link also carries the language (`&lang=pt` or `en`): the overlay in OBS uses the language the page had when the link was copied.

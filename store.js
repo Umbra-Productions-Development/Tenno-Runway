@@ -66,10 +66,10 @@
   const VIEW = SHOW || (/^[a-f0-9]{48}$/.test(QS.get('view') || '') ? QS.get('view') : '');
   // A sign-up link (?join=...) opens a page of its own (joinPage); whatever else this device is signed in to stays out of it.
   const SIGN = !VIEW && /^[a-f0-9]{32}$/.test(QS.get('join') || '') ? QS.get('join') : '';
-  if (SHOW) { POLL = 10000; try { if (location.hash !== '#board') history.replaceState(null, '', location.pathname + location.search + '#board') } catch (e) {} }
+  if (SHOW) { POLL = 10000; try { if (location.hash !== '#board' && location.hash !== '#prefs') history.replaceState(null, '', location.pathname + location.search + '#board') } catch (e) {} }
   if (VIEW) {
     LS.raw('fcw-role', ''); LS.raw('fcw-ev', QS.get('ev') || '');
-    if (!/^#(overlay|overlay-clear|board)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search + '#overlay-clear') } catch (e) {} }
+    if (!(SHOW && location.hash === '#prefs') && !/^#(overlay|overlay-clear|board)$/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search + '#overlay-clear') } catch (e) {} }
   }
   const me = VIEW || SIGN ? null : keys().find(x => x.k === activeK()) || null;
   const KEY = VIEW || (me ? me.k : '');

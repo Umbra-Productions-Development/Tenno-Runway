@@ -2,7 +2,7 @@
 const assert = require('assert'); const { execSync } = require('child_process'); const path = require('path'), fs = require('fs'), os = require('os');
 const { start } = require('./server'); const { seed, CODES } = require('./seed'); const { open } = require('./browser');
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const VIEWS = ['setup', 'people', 'cats', 'access', 'check', 'run', 'judge', 'results', 'audit', 'role', 'board', 'overlay', 'stream'];
+const VIEWS = ['setup', 'people', 'cats', 'access', 'check', 'run', 'judge', 'results', 'audit', 'role', 'board', 'overlay', 'stream', 'prefs'];
 module.exports = async function (t) {
   const S = await start(), done = { 'p1|c1': 'done', 'p2|c1': 'done', 'p3|c1': 'out' };
   const x = await seed(S, { event: { aud: { on: true }, audPz: { fav: 'A glyph' }, ovr: { mode: 'min', min: 5, bonus: { at: 8, add: .5, per: true } }, signup: { on: true, max: { c1: 3 } } }, run: { vk: 'p2|c1', inv: 'GateKeeper', sUrl: 'twitch.tv/clan', st: done, half: true, voting: null, brk: { until: Date.now() + 5 * 6e4, at: Date.now(), min: 5 } } });
@@ -15,7 +15,7 @@ module.exports = async function (t) {
     for (const lang of ['en', 'pt']) {
       const p = await open(S, { ...o, lang }), bad = [];
       for (const w of [390, 800, 1280, 1600, 1920]) { await p.setViewportSize({ width: w, height: 900 });
-        for (const v of n === 'viewer' ? ['board'] : VIEWS) { await p.go(v); await p.evaluate(() => document.querySelectorAll('#ovrBox,#audBox').forEach(d => { d.open = true })); const r = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.body.dataset.v]); if (r[0] > 1) bad.push(`${lang} ${w} ${r[1]}: ${r[0]}px too wide`) } }
+        for (const v of n === 'viewer' ? ['board', 'prefs'] : VIEWS) { await p.go(v); await p.evaluate(() => document.querySelectorAll('#ovrBox,#audBox').forEach(d => { d.open = true })); const r = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.body.dataset.v]); if (r[0] > 1) bad.push(`${lang} ${w} ${r[1]}: ${r[0]}px too wide`) } }
       const e = p.errs; await p.context().close(); assert.deepEqual([...new Set(bad)], []); assert.deepEqual(e, []);
     } })));
   await t('forgot the password: the recovery code sets a new one', async () => {
