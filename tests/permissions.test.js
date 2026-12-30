@@ -5,7 +5,7 @@ module.exports = async function (t) {
   const docs = async (S, k) => (await S.rpc('wf_pull', { p_key: k, p_since: 0 })).docs, doc = async (S, k, c, i) => (await docs(S, k)).find(d => d.c === c && d.i === i)?.d;
   const put = (S, k, c, i, d) => S.rpc('wf_put', { p_key: k, p_coll: c, p_id: i, p_data: d }), shot = async (p, n) => process.env.SHOTS && p.screenshot({ path: process.env.SHOTS + '/' + n + '.png' });
   const pow = (S, x, o) => doc(S, x.key, 'events', 'ev1').then(e => put(S, x.key, 'events', 'ev1', { ...e, powers: { quen: ['cohost'], ...o } }));
-  const card = async (S, x, ign, o = {}) => { const p = await open(S, { key: x.key, hash: 'people', ...o }); await p.evaluate(n => __t(`pedOpen(${JSON.stringify(n)})`), ign); await p.waitForSelector('.pow'); return p };
+  const card = async (S, x, ign, o = {}) => { const p = await open(S, { key: x.key, hash: 'people', ...o }); await p.evaluate(n => __t(`pedOpen(${JSON.stringify(n)})`), ign); await p.click('#pdPowS'); await p.waitForSelector('.pow'); return p };
   const rows = p => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.pow')].map(r => { const b = r.querySelector('[aria-pressed=true]'); return [b.dataset.pow.split('|')[0], [b.dataset.pv, r.querySelector('.pst').innerText, b.disabled]] })));
 
   await on('the card: grey says what the role gives, red and green are saved, grey clears', {}, async (S, x) => {
