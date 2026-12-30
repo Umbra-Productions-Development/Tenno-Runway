@@ -12,6 +12,31 @@
   const TTL_DAYS = 30;
   const configured = !!(CFG.url && CFG.key) && !/YOUR[-_]/i.test(CFG.url + CFG.key);
 
+  // ---------- one clock for everyone
+  // Timers are saved as times of day, so a phone or PC whose clock is wrong showed another time left (12/30: 73 s off, a vote of 30 s ended at once).
+  // The website says what time it is with every answer (the Date header, whole seconds): each answer narrows how far off this device can be.
+  // Date.now() then gives the website's time in the whole app. A device that is right, or that can't ask, keeps its own clock.
+  const clock = { off: 0, n: 0 }, own = Date.now.bind(Date);
+  Date.now = () => own() + clock.off;
+  async function setClock() {
+    let lo = -Infinity, hi = Infinity;
+    for (let i = 0; i < 4; i++) {
+      if (i) await new Promise(r => setTimeout(r, 330));
+      const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 4000), a = own(), m = performance.now();
+      try {
+        const d = Date.parse((await fetch(location.pathname + '?clock=' + a + i, { method: 'HEAD', cache: 'no-store', signal: ab.signal })).headers.get('date'));
+        const b = own();
+        if (!(d > 0) || Math.abs(b - a - (performance.now() - m)) > 500) continue;   // no time in the answer, or the device's clock moved meanwhile
+        const l = Math.max(lo, d - b), h = Math.min(hi, d + 1000 - a);
+        if (l > h) { lo = d - b; hi = d + 1000 - a } else { lo = l; hi = h }
+        if (clock.off < lo || clock.off > hi) clock.off = Math.round((lo + hi) / 2);
+        if (!clock.n++) first();
+      } catch (e) {} finally { clearTimeout(tm) }
+    }
+  }
+  let first; const clockSet = Promise.race([new Promise(r => { first = r }), new Promise(r => setTimeout(r, 2500))]);   // the first read waits for it, but never long
+  if (location.protocol !== 'file:') { setClock(); setInterval(setClock, 3e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) setClock() }) }
+
   // ---------- small helpers
   const LS = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v } catch (e) { return d } },
@@ -363,6 +388,7 @@
 
   async function loop() {
     clearTimeout(timer);
+    if (!loaded) await clockSet;
     if (gone || !onDevice()) return;
     if (loaded) for (const k of pending.keys()) if (!inflight.has(k)) start(k);   // the first read comes first, so old changes land on the newest copy
     try { polls++; const f = forceFull || polls % FULL_EVERY === 1; forceFull = false; again = false; await pull(f); lastPull = Date.now(); dispatchEvent(new Event('wf-pull')); if (!pending.size) setOffline(false); vFlush() }

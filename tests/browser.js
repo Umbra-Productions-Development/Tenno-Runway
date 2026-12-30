@@ -6,7 +6,7 @@ async function browser() {
   for (const o of [process.env.CHROME ? { executablePath: process.env.CHROME } : null, { channel: 'chrome' }, { channel: 'msedge' }].filter(Boolean)) try { return B = await chromium.launch(o) } catch (e) { var last = e }
   throw last;
 }
-async function open(srv, { key = '', m = 'org', show = '', w = 1280, h = 900, lang = 'en', hash = '', wait = true, init = {}, quiet = false } = {}) {
+async function open(srv, { key = '', m = 'org', show = '', w = 1280, h = 900, lang = 'en', hash = '', wait = true, init = {}, quiet = false, skew = 0, clock = '' } = {}) {
   const c = await (await browser()).newContext({ viewport: { width: w, height: h }, locale: lang === 'pt' ? 'pt-BR' : 'en-US', acceptDownloads: true, hasTouch: w < 600, permissions: ['clipboard-read', 'clipboard-write'] });
   await c.route(u => !u.href.startsWith(srv.url) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), r => r.abort());
   await c.addInitScript(([k, m, lang, init]) => {
@@ -17,6 +17,10 @@ async function open(srv, { key = '', m = 'org', show = '', w = 1280, h = 900, la
   // quiet: sound stays blocked until a real tap or key, as in a normal browser (page.evaluate counts as a tap for Chrome, so the block is played here)
   if (quiet) await c.addInitScript(() => { let ok = false; ['pointerup', 'keydown'].forEach(t => addEventListener(t, e => { if (e.isTrusted) ok = true }, true));
     const A = AudioContext.prototype, st = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state'), re = A.resume; Object.defineProperty(A, 'state', { get() { return ok ? st.get.call(this) : 'suspended' } }); A.resume = function () { return ok ? re.call(this) : new Promise(() => {}) } });
+  // clock: the website's time can't be read: 'fail' = no answer, 'hang' = never answers, 'none' = an answer without a time
+  if (clock) await c.route(u => u.search.startsWith('?clock='), r => clock === 'fail' ? r.abort() : clock === 'none' ? r.fulfill({ status: 200, headers: {}, body: '' }) : new Promise(() => {}));
+  // skew: this person's device clock is wrong by so many ms
+  if (skew) await c.addInitScript(n => { const D = Date; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + n) } static now() { return D.now() + n } } }, skew);
   if (process.env.TXT) { // writes every English text the app shows to a file, to find the ones without a translation
     await c.exposeFunction('__tx', a => require('fs').appendFileSync(process.env.TXT, a.map(x => JSON.stringify(x)).join('\n') + '\n'));
     await c.addInitScript(() => { const S = new Set(), A = ['title', 'aria-label', 'placeholder', 'data-tip', 'alt']; let q = [], tm;
