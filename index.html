@@ -449,6 +449,9 @@ body.ro main [data-view~=role] *{pointer-events:auto;opacity:1}
 #roBar{display:none}body.ro #roBar{display:inline-grid}
 .hdl{cursor:grab;touch-action:none;min-width:36px;min-height:36px;border:0;background:transparent;color:var(--dim);font-size:20px;line-height:1;padding:0}.hdl:active{cursor:grabbing}
 .dragging{opacity:.45}#qList li.over,#catOrd .over{outline:2px dashed var(--gold);outline-offset:2px}
+/* PO (Dec 30): drag a phase by its handle. The outlined row is the place it takes. */
+#phT .over{outline:2px dashed var(--gold);outline-offset:-2px;border-radius:var(--r1)}#phT .phd{width:36px;padding-inline:0}
+@media(max-width:600px){#phT.mv tr{grid-template-columns:44px minmax(0,1fr)}#phT.mv td{grid-column:2}#phT.mv .phd{grid-column:1;grid-row:1/span 5;display:grid;padding:0}#phT .phd::before{display:none}#phT .phd .hdl{width:36px;height:100%}}
 .rdy{display:grid;gap:10px;border:2px solid var(--gold);border-radius:12px;padding:14px 16px;margin-bottom:12px}
 .rdy .chip.ok{border-color:var(--ok);color:var(--ok)}
 .rdy .chip.ok::before{content:"✓ "}
@@ -2475,13 +2478,18 @@ addEventListener('wf-sync',()=>{offLine();if(document.body.dataset.v==='judge'&&
 let DRAG=null;
 function moveQ(k,tk,after){if(guests1()&&slotOf(k).cid===slotOf(tk).cid&&isG(k)!==isG(tk)){toast('Guest looks go before the others in this event. Change it on Event, under the categories.');return}if(slotOf(k).cid!==slotOf(tk).cid){toast('Entrants stay in their category. Drag the categories to change which goes first.');return}runAct(()=>{const o=order().filter(x=>x!==k);o.splice(o.indexOf(tk)+(after?1:0),0,k);RS.order=o;drawCh()})}
 function moveC(id,tid,after){runAct(()=>{const cs=catSeq().filter(x=>x!==id);cs.splice(cs.indexOf(tid)+(after?1:0),0,id);RS.catOrder=cs})}
-const dSel=k=>k==='q'?'#qList li[data-dk]':'#catOrd [data-dc]';
-document.addEventListener('pointerdown',e=>{const h=e.target.closest('.hdl');if(!h||e.button>0)return;e.preventDefault();const item=h.closest(h.dataset.drag==='q'?'li':'.chip');DRAG={kind:h.dataset.drag,k:h.dataset.k,item,over:null,after:false};item.classList.add('dragging');try{h.setPointerCapture(e.pointerId)}catch(err){}});
-document.addEventListener('pointermove',e=>{if(!DRAG)return;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(dSel(DRAG.kind));document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));if(!el||el===DRAG.item){DRAG.over=null;return}const r=el.getBoundingClientRect();DRAG.over=el;DRAG.after=DRAG.kind==='q'?e.clientY>r.top+r.height/2:e.clientX>r.left+r.width/2;el.classList.add('over')});
-function endDrag(){if(!DRAG)return;const d=DRAG;DRAG=null;document.querySelectorAll('.over,.dragging').forEach(x=>x.classList.remove('over','dragging'));if(d.over){const t=d.kind==='q'?d.over.dataset.dk:d.over.dataset.dc;if(t&&t!==d.k){(d.kind==='q'?moveQ:moveC)(d.k,t,d.after);return}}renderRun()}
+const dSel=k=>k==='p'?'#phT tr[data-dp]':k==='q'?'#qList li[data-dk]':'#catOrd [data-dc]';
+document.addEventListener('pointerdown',e=>{let h=e.target.closest('.hdl');if(!h||e.button>0)return;e.preventDefault();if(h.dataset.drag==='p'){const a=document.activeElement;if(a?.dataset?.ph){a.blur();h=document.querySelector(`#phT .hdl[data-k="${CSS.escape(h.dataset.k)}"]`);if(!h)return}}const item=h.closest({q:'li',p:'tr'}[h.dataset.drag]||'.chip');DRAG={kind:h.dataset.drag,k:h.dataset.k,item,over:null,after:false};item.classList.add('dragging');try{h.setPointerCapture(e.pointerId)}catch(err){}});
+// the phase row at that height, also when a fixed bar covers the pointer at the edge of a phone
+const phAt=(x,y)=>[...document.querySelectorAll(dSel('p'))].find(r=>{const b=r.getBoundingClientRect();return x>=b.left&&x<=b.right&&y>=b.top&&y<b.bottom});
+const dragOver=e=>{if(!DRAG)return;DRAG.x=e.clientX;DRAG.y=e.clientY;const el=DRAG.kind==='p'?phAt(e.clientX,Math.min(Math.max(e.clientY,110),innerHeight-90)):document.elementFromPoint(e.clientX,e.clientY)?.closest(dSel(DRAG.kind));document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));if(!el||el===DRAG.item){DRAG.over=null;return}const r=el.getBoundingClientRect();DRAG.over=el;DRAG.after=DRAG.kind==='q'?e.clientY>r.top+r.height/2:e.clientX>r.left+r.width/2;el.classList.add('over')};
+document.addEventListener('pointermove',dragOver);
+// phases are tall on a phone: the page scrolls while one is held near the top or bottom edge
+setInterval(()=>{if(DRAG?.kind!=='p'||DRAG.y==null)return;const s=DRAG.y<110?-10:DRAG.y>innerHeight-90?10:0;if(s){scrollBy(0,s);dragOver({clientX:DRAG.x,clientY:DRAG.y})}},16);
+function endDrag(ev){if(!DRAG)return;const d=DRAG;DRAG=null;document.querySelectorAll('.over,.dragging').forEach(x=>x.classList.remove('over','dragging'));if(d.kind==='p')return d.over&&ev?.type!=='pointercancel'?moveP(d.k,d.over.dataset.dp):render();if(d.over){const t=d.kind==='q'?d.over.dataset.dk:d.over.dataset.dc;if(t&&t!==d.k){(d.kind==='q'?moveQ:moveC)(d.k,t,d.after);return}}renderRun()}
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 document.addEventListener('keydown',e=>{const h=e.target.closest?.('.hdl');if(!h)return;const dir={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[e.key];if(!dir)return;e.preventDefault();const k=h.dataset.k,kind=h.dataset.drag;
-  if(kind==='q'){const w=waiting(),n=w[w.indexOf(k)+dir];if(!n||slotOf(n).cid!==slotOf(k).cid)return;moveQ(k,n,dir>0)}else{const cs=catSeq(),n=cs[cs.indexOf(k)+dir];if(!n)return;moveC(k,n,dir>0)}
+  if(kind==='p'){const a=phasesOf(curEv()),n=a[a.findIndex(p=>p.id===k)+dir];if(!n)return;moveP(k,n.id)}else if(kind==='q'){const w=waiting(),n=w[w.indexOf(k)+dir];if(!n||slotOf(n).cid!==slotOf(k).cid)return;moveQ(k,n,dir>0)}else{const cs=catSeq(),n=cs[cs.indexOf(k)+dir];if(!n)return;moveC(k,n,dir>0)}
   document.querySelector(`.hdl[data-drag="${kind}"][data-k="${CSS.escape(k)}"]`)?.focus()});
 
 // ---- dialog & toast
@@ -3673,12 +3681,12 @@ const tmS=x=>x==null?'':new Date(x).toLocaleTimeString(LOC(),{hour:'numeric',min
 function renderPhases(e){
   const pt=phaseTimes(e),tot=pt.reduce((a,p)=>a+(+p.min||0),0),fa=document.activeElement;
   $('phaseSum').textContent=pt.map(p=>`${p.name} ${p.min} min`).join(' · ')+` (${Math.floor(tot/60)} h${tot%60?' '+tot%60+' min':''})`;
-  if(!(fa&&fa.dataset&&fa.dataset.ph))$('phT').innerHTML=`<thead><tr><th>Phase</th><th>Minutes</th><th>Time</th><th>What happens</th><th></th></tr></thead><tbody>${pt.map((p,i)=>`<tr><td><input data-ph="${i}" data-f="name" value="${esc(p.name)}" aria-label="Phase name" style="min-width:120px"></td><td><input data-ph="${i}" data-f="min" type="number" min="1" max="600" value="${p.min}" aria-label="Minutes" style="width:80px"></td><td class="t">${p.a?tmS(p.a)+' to '+tmS(p.b):'set a start time'}</td><td><input data-ph="${i}" data-f="note" value="${esc(p.note)}" aria-label="What happens"></td><td><button type="button" data-phdel="${i}" aria-label="Remove ${esc(p.name)}">×</button></td></tr>`).join('')}</tbody>`;
+  const mv=pt.length>1&&canPh(e);if(!(fa&&fa.dataset&&fa.dataset.ph)&&DRAG?.kind!=='p'){$('phT').classList.toggle('mv',mv);$('phT').innerHTML=`<thead><tr>${mv?'<th class="phd"></th>':''}<th>Phase</th><th>Minutes</th><th>Time</th><th>What happens</th><th></th></tr></thead><tbody>${pt.map((p,i)=>`<tr data-dp="${esc(p.id)}">${mv?`<td class="phd"><button type="button" class="hdl" data-drag="p" data-k="${esc(p.id)}" aria-label="Drag ${esc(p.name)} to a new place, or use the arrow keys" title="Drag to reorder">⠿</button></td>`:''}<td><input data-ph="${i}" data-f="name" value="${esc(p.name)}" aria-label="Phase name" style="min-width:120px"></td><td><input data-ph="${i}" data-f="min" type="number" min="1" max="600" value="${p.min}" aria-label="Minutes" style="width:80px"></td><td class="t">${p.a?tmS(p.a)+' to '+tmS(p.b):'set a start time'}</td><td><input data-ph="${i}" data-f="note" value="${esc(p.note)}" aria-label="What happens"></td><td><button type="button" data-phdel="${i}" aria-label="Remove ${esc(p.name)}">×</button></td></tr>`).join('')}</tbody>`}
   const span=e.startAt&&e.endAt?Math.round((e.endAt-e.startAt)/6e4):null;
   $('phNote').textContent=(span!=null&&span!==tot?`The phases add up to ${tot} min but the event runs ${span} min. `:'');
 }
 // IM9: does the show fit the contest phase, and when does it end
-const showPh=e=>{const a=phaseTimes(e);return a.find(p=>/contest|concurso|show/i.test(p.name))||a.slice().sort((x,y)=>y.min-x.min)[0]};
+const showPh=e=>{const a=phaseTimes(e);return a.find(p=>/contest|concurso|competi|show/i.test(p.name))||a.slice().sort((x,y)=>y.min-x.min)[0]};
 const r1=n=>Math.round(n*10)/10;
 function fitOf(e){const all=allSlots(),conf=all.filter(k=>slotOf(k).p?.conf).length,n=conf||all.length,ph=showPh(e),lm=lookMin(),nb=k=>Math.max(0,new Set(k.map(x=>slotOf(x).cid)).size-1)*catB(),br=nb(conf?all.filter(k=>slotOf(k).p?.conf):all),need=n*lm+br;return{all:all.length,conf,n,ph,lm,need,br,brA:nb(all),left:ph?ph.min-need:0}}
 function fitLine(e){mvBox(e);const el=$('fitLn');if(!el)return;const f=e&&RS?fitOf(e):null;el.hidden=!f||!f.n||!f.ph;if(el.hidden){el.innerHTML='';return}
@@ -3692,6 +3700,9 @@ function phaseBar(){const e=curEv();if(!e)return '';const pt=phaseTimes(e),now=D
   const steps=pt.map((p,j)=>`<span class="chip${j===i?' j cur':''}" style="padding:4px 12px${j<i||now>=p.b?';opacity:.55':''}">${esc(p.name)} ${tmS(p.a)}</span>`).join('');
   const msg=now<pt[0].a?`Starts in ${minsTxt((pt[0].a-now)/6e4)}`:i<0?'Event is over':`<b>${esc(pt[i].name)}</b> until ${tmS(pt[i].b)} (${minsTxt((pt[i].b-now)/6e4)} left)${pt[i].note?' · '+esc(pt[i].note):''}`;
   return `<span>${msg}</span><div class="chips">${steps}</div>`}
+// PO: the dragged phase takes the place of the one it is dropped on; the times follow, as they are worked out from the order
+const canPh=e=>!!e&&!e.done&&perm('setup')==='edit'&&!denied('time')&&(!setupPart()||myPowers().includes('time'));
+function moveP(id,tid){const e=curEv(),a=phasesOf(e).map(p=>({...p})),i=a.findIndex(p=>p.id===id),j=a.findIndex(p=>p.id===tid);if(!canPh(e)||i<0||j<0||i===j)return render();a.splice(j,0,...a.splice(i,1));savePhases(e,a)}
 function savePhases(e,ph){e.phases=ph;save('events',e);render()}
 function stamp(ev){// epoch ms from the organizer's own clock; an end earlier than the start means it runs past midnight
   const at=(d,t)=>{if(!d||!t)return null;const[y,m,dd]=d.split('-').map(Number),[h,mi]=t.split(':').map(Number);return new Date(y,m-1,dd,h,mi).getTime()};
