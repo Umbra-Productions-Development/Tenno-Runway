@@ -3681,8 +3681,9 @@ $('evren').addEventListener('click',()=>{const ev=curEv();ask('Rename event','',
 $('evdel').addEventListener('click',()=>{const ev=curEv();if(ev?.practice)return pracDel();const ps=people.filter(p=>p.ev===ev.id);ask('Delete '+ev.name+'?',`Its ${ps.length} participants and judges go too. You can undo for a few seconds.`,'',()=>{events=events.filter(x=>x!==ev);people=people.filter(p=>p.ev!==ev.id);drop('events/'+ev.id);ps.forEach(p=>drop('people/'+p.id));render();toast('Deleted '+ev.name,()=>{events.push(ev);people.push(...ps);selEv=ev.id;save('events',ev);ps.forEach(p=>save('people',p));render()})},false)});
 ['przNone','prz1','prz2','prz3','przB1','przB2','przB3','przOne','przThx','przAll','przDraw','przScope','przFav','przTop'].forEach(i=>$(i).addEventListener('change',savePrizes));
 // ---- phases: event.phases=[{id,name,min,note}]; times run back to back from the start time
-const PH0=()=>[{id:uid(),name:'Arrival',min:30,note:'Everyone enters the dojo and takes their place'},{id:uid(),name:'Contest',min:120,note:'Calls, presentations and scoring'},{id:uid(),name:'Closing',min:30,note:'Thanks, results, prizes, bonus content: anything the hosts like'}];
-const phasesOf=e=>e?.phases||PH0.cache||(PH0.cache=PH0());
+// A new event saves them in the language the host is using. Older events with no saved phases (PH0.cache) keep the English ones.
+const PH0=(t=T_)=>[{id:uid(),name:t('Arrival'),min:30,note:t('Everyone enters the dojo and takes their place')},{id:uid(),name:t('Contest'),min:120,note:t('Calls, presentations and scoring')},{id:uid(),name:t('Closing'),min:30,note:t('Thanks, results, prizes, bonus content: anything the hosts like')}];
+const phasesOf=e=>e?.phases||PH0.cache||(PH0.cache=PH0(x=>x));
 function phaseTimes(e){let t=e?.startAt||null;return phasesOf(e).map(p=>{const a=t,b=t!=null?t+p.min*6e4:null;t=b;return{...p,a,b}})}
 const tmS=x=>x==null?'':new Date(x).toLocaleTimeString(LOC(),{hour:'numeric',minute:'2-digit'});
 function renderPhases(e){
