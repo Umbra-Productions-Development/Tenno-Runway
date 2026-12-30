@@ -24,8 +24,6 @@ EDITS = [
      # what Discord and others show for a link to the site. The picture needs a full address, so change SITE if the site moves.
      f'<meta name="description" content="{ABOUT}">\n<meta property="og:type" content="website">\n<meta property="og:site_name" content="Tenno Runway">\n<meta property="og:title" content="{TITLE}">\n<meta property="og:description" content="{ABOUT}">\n<meta property="og:url" content="{SITE}">\n<meta property="og:image" content="{SITE}icons/preview.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="A runway with a star above it, and the words Tenno Runway">\n<meta name="twitter:card" content="summary_large_image">\n'
      '<script src="config.js"></script>\n<script src="store.js"></script>'),
-    ('share the page with them with at least Contributor access.',
-     'send them their access code. They type it on the first page of this site.'),
     ("'Open the Tenno Runway app, go to **My role** and enter your code.",
      "'Open '+location.href.split('#')[0]+' and type your code on the first page."),
     ("status('Not saving: sign in to claude.ai to keep your contest.')",
