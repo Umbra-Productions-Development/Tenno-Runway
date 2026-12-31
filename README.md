@@ -30,7 +30,7 @@ How people get in:
 - Each browser tab has its own access: open the start page in a new tab (Ctrl + click, or the middle button on "Tenno Runway"; on a phone, long press on Start page in the `···` menu) and use another code there;
   the first tab doesn't change. A reload or a duplicated tab keeps that tab's access, and page links opened in a new tab keep it too. A new tab on the plain site address opens with the access picked last.
   Removing an access from the device signs it out in every tab of that browser.
-- Settings (bottom of the side menu, the `···` menu on phones, the gear on the viewers' link) keeps language and theme on that device only (`tr-lang`, `tr-theme`). The start page and the sign-up page keep their own EN | PT switch.
+- Settings (bottom of the side menu, the `···` menu on phones, the gear on the viewers' link) keeps language, theme and colors on that device only (`tr-lang`, `tr-theme`, `tr-palette`). The start page and the sign-up page keep their own EN | PT switch.
 - Stream setup (hosts) shows a read-only overlay link for an OBS Browser Source (`?view=...#overlay-clear`). It can't change anything, and New link cancels the old one.
   "Overlay for" above the link adds one card for a role (`&for=j` judges, `p` contestants, `cam` camera, `que` queue helper, `ush` usher), so each OBS source can show a different role.
   The link also carries the language (`&lang=pt` or `en`): the overlay in OBS uses the language the page had when the link was copied.
