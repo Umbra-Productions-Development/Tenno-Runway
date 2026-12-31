@@ -237,6 +237,7 @@ let L='';try{const q=new URLSearchParams(location.search);L=(q.get('view')&&(q.g
 if(!L)L=/^pt/i.test(navigator.language||'')?'pt':'en';
 Object.assign(window.TR_PT,{"Without a score":"Sem nota","Guest · presented":"Convidado · se apresentou","Just for fun · presented":"Só por diversão · se apresentou","guest look · no score":"visual convidado · sem nota","You presented. A guest look gets no score.":"Você se apresentou. Visual convidado não recebe nota.","You presented. There are no scores here.":"Você se apresentou. Aqui não há notas.","You did not present":"Você não se apresentou","No score · guest look":"Sem nota · visual convidado","No score · just for fun":"Sem nota · só por diversão","Judges scored":"Jurados que deram nota","final results":"resultado final","standings (provisional)":"classificação provisória","provisional":"provisório","Final":"Final","not counted":"não conta","left, not counted":"saiu, não conta","Votes":"Votos","Favourites":"Favoritos","No category":"Sem categoria","Outcome":"Resultado","Checked in":"Chegada","Yes":"Sim","No":"Não","Kind":"Tipo","Before":"Antes","After":"Depois"});
 window.TR_PTP.unshift(["(\\d+) no-shows","$1 perderam a vez"],["(\\d+) of (\\d+) presented","$1 de $2 se apresentaram"],["1 presented","1 se apresentou"],["(\\d+) presented","$1 se apresentaram"]);
+Object.assign(window.TR_PT,{"Scores from":"Notas de","The scores each judge gave.":"As notas que cada jurado deu.","No scores here":"Nenhuma nota aqui","You had no looks to score in this event.":"Você não teve visuais para avaliar neste evento.","This judge had no looks to score in this event.":"Este jurado não teve visuais para avaliar neste evento.","Sat this one out":"Ficou de fora"});
 Object.assign(window.TR_PT,{"on time":"no horário","ended on time":"terminou no horário","Ended on time":"Terminou no horário","They follow the show: the first call starts the contest, and the last look ends it. You can also start one yourself.":"Elas acompanham o show: a primeira chamada começa o concurso e o último visual encerra. Você também pode começar uma por conta própria.","Planned:":"Previsto:","Running longer than planned":"Passou do tempo previsto","Skipped":"Pulada","Start now":"Começar agora","Go back to it":"Voltar para ela","Phases in order":"Fases em ordem","comes before":"vem antes de","Move it to the end":"Mover para o final","It's on purpose":"É de propósito","Planned end":"Fim previsto","Real end":"Fim real"});
 window.TR_PTP.unshift(["ended (.+) after the plan","terminou $1 depois do previsto"],["ended (.+) before the plan","terminou $1 antes do previsto"],["Ended (.+) after the plan","Terminou $1 depois do previsto"],["Ended (.+) before the plan","Terminou $1 antes do previsto"],["(?!The show)(.+) ended (.+) after the plan","$1 terminou $2 depois do previsto"],["(?!The show)(.+) ended (.+) before the plan","$1 terminou $2 antes do previsto"],["(?!The show)(.+) ended on time","$1 terminou no horário"],["(.+) after the plan","$1 depois do previsto"],["(.+) before the plan","$1 antes do previsto"],["Phase started: (.+)","Fase iniciada: $1"],["(.+) until (\\d.*) \\((.+) left\\)","$1 até $2 (faltam $3)"]);
 window.TR={lang:L,set(l){try{localStorage.setItem('tr-lang',l)}catch(e){}location.reload()},t:s=>s};
@@ -461,8 +462,9 @@ body[data-v=overlay] .shell{display:block;min-height:0}
 body[data-v=board] .wrap{max-width:1400px}
 #backBtn{display:none}
 [hidden]{display:none!important}
-body.ro main :is(input,select,textarea,button,.ddb,summary):not(.tabbar *){pointer-events:none;opacity:.55}
-body.ro main [data-view~=role] *{pointer-events:auto;opacity:1}
+body.ro main :is(input,select,textarea,button,.ddb,summary):not(.tabbar *,.dd>select){pointer-events:none;opacity:.55}
+body.ro main :is(details.rgrp>summary,#jPick.jend .ddb){pointer-events:auto;opacity:1}
+body.ro main [data-view~=role] :not(.dd>select){pointer-events:auto;opacity:1}
 #roBar{display:none}body.ro #roBar{display:inline-grid}
 .hdl{cursor:grab;touch-action:none;min-width:36px;min-height:36px;border:0;background:transparent;color:var(--dim);font-size:20px;line-height:1;padding:0}.hdl:active{cursor:grabbing}
 .dragging{opacity:.45}#qList li.over,#catOrd .over{outline:2px dashed var(--gold);outline-offset:2px}
@@ -2494,14 +2496,22 @@ let JH=null;
 function jTap(k,jid){const c=document.querySelector(`#jBody [data-score][data-k="${CSS.escape(k)}"]`),y=c?.getBoundingClientRect().top;if(finE!==k)JH={k,j:jid,pin:RS.cur===k||RS.voting?.k===k||(JH?.k===k&&JH.pin)};
   return()=>{const n=y!=null&&document.querySelector(`#jBody [data-score][data-k="${CSS.escape(k)}"]`);if(n){const d=n.getBoundingClientRect().top-y;if(d)scrollBy(0,d)}}}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-jdone]'))return;JH=null;renderJudge()});
+// A finished event: nothing to score any more, so the page only shows what this judge gave, by category, in the order on stage.
+const jEnd=()=>!!curEv()?.done;
+function jEnded(j){
+  const own=myJudge()?.id===j.id,L=order().filter(k=>RS.st[k]==='done'&&!isG(k)&&(jDoes(j,slotOf(k).cid)||answered(k,j.id))),all=L.length&&L.every(k=>answered(k,j.id)||isBad(k)),cs=[...new Set(L.map(k=>slotOf(k).cid))];
+  if(!L.length)return emp('gavel','No scores here',own?'You had no looks to score in this event.':'This judge had no looks to score in this event.');
+  const row=k=>{const sat=satOut(k,j.id),v=jScore(k,j.id),n=noteOf(k,j.id),w=[sat?'<span>Sat this one out</span>':'',isBad(k)?'<span>Rule break</span>':''].filter(Boolean).join(' · ');return `<li><div><b data-notr>${esc(slotOf(k).p.ign)}</b>${w?`<div class="t">${w}</div>`:''}</div>${v!=null?`<b class="jev" data-notr>${show(v)}</b>`:'<span class="muted">No score</span>'}${n?`<span class="nted" data-notr>${esc(n.note)}</span>`:''}</li>`};
+  return `<div class="jcols jends"><div class="jnw">${own&&all?`<div class="card nxj"><span class="fino">${ico('yes')}<b>You have scored every look</b></span><span class="muted">Thank you!</span></div>`:''}${cs.map(cid=>`<h3>${esc(cShort(cid))}</h3><ol class="q2">${L.filter(k=>slotOf(k).cid===cid).map(row).join('')}</ol>`).join('')}</div></div>`}
 function renderJudge(){
-  const js=judges(),rk=roleKind();{const mj=myJudge();if(rk==='j'&&mj)me=mj.id;else if(rk==='org'&&mj&&!js.some(x=>x.id===me))me=mj.id}
-  {const jj=js.find(x=>x.id===me),fixed=rk==='j'&&!!jj;$('jPick').hidden=fixed||!js.length;$('jMeL').textContent=rk==='org'?'Enter scores for':'I am judging as';
+  const js=judges(),rk=roleKind();{const mj=myJudge();if(rk==='j'&&mj)me=mj.id;else if(rk==='org'&&mj&&!js.some(x=>x.id===me))me=mj.id;else if(jEnd()&&js.length&&!js.some(x=>x.id===me))me=js[0].id}
+  {const jj=js.find(x=>x.id===me),fixed=rk==='j'&&!!jj;$('jPick').hidden=fixed||!js.length;$('jMeL').textContent=jEnd()?'Scores from':rk==='org'?'Enter scores for':'I am judging as';$('jPick').classList.toggle('jend',jEnd());
    // J2: a judge with their own code just sees who they judge as, in the page head (switching person stays on My role)
-   const sub=fixed?`<span>Judging as <b class="jas">${ri('j')}${esc(jj.ign)}</b></span><span aria-hidden="true"> · </span><span>Score each presenter as they finish.</span>`:'Score each presenter as they finish.';if($('jSub').dataset.s!==sub){$('jSub').dataset.s=sub;$('jSub').innerHTML=sub}$('jWho').innerHTML=''}
+   const jas=fixed?`<span>Judging as <b class="jas">${ri('j')}${esc(jj.ign)}</b></span>`:'',sub=jEnd()?jas||'The scores each judge gave.':fixed?jas+'<span aria-hidden="true"> · </span><span>Score each presenter as they finish.</span>':'Score each presenter as they finish.';if($('jSub').dataset.s!==sub){$('jSub').dataset.s=sub;$('jSub').innerHTML=sub}$('jWho').innerHTML=''}
   $('jMe').innerHTML='<option value="">Choose your name</option>'+js.map(j=>`<option value="${esc(j.id)}"${j.id===me?' selected':''}>${esc(j.ign)}</option>`).join('');
   const j=js.find(x=>x.id===me);
   if(!j){jHtml='';$('jBody').innerHTML=!curEv()?noEv():js.length?emp('gavel','Who is scoring?','Pick your in-game name above to start scoring.'):emp('gavel','No judges yet',perm('people')==='edit'?'Add them on People.':'The host adds them.',perm('people')==='edit'?empGo('people','Open People'):'');return}
+  if(jEnd()){const h=jEnded(j);if(h!==jHtml){jHtml=h;$('jBody').innerHTML=h}document.body.style.setProperty('--jpad','0px');return}
   const lkK=k=>isLocked(slotOf(k).cid);
   const early=k=>rk==='j'&&RS.cur===k&&RS.phase==='calling';   // a judge's own device; a host entering scores is never held up
   const pad=k=>crits(k).map(cr=>{const v=sv(k,j.id,cr),hf=RS.half&&RS.max<=20,n=Math.min(RS.max,20),st=RS.max/n;return `${crits(k).length>1?`<span class="lbl" style="margin-top:6px">${esc(crN(cr,slotOf(k).c))}</span>`:''}<div class="pad" role="group" aria-label="${esc(crN(cr,slotOf(k).c))} score">${Array.from({length:n},(_,i)=>{const s=Math.round((i+1)*st*10)/10;return `<button type="button" aria-label="${s} out of ${RS.max}" data-score="${s}" data-k="${esc(k)}" data-cr="${cr}" aria-pressed="${(hf?Math.floor(v):v)===s}"${lkK(k)||early(k)?' disabled':''}>${s}</button>`}).join('')}${hf?`<button type="button" class="hfb" data-plus="${esc(k)}" data-cr="${cr}" aria-pressed="${v!=null&&v%1!==0}" aria-label="Add half a point"${lkK(k)||early(k)||v==null||Math.floor(v)>=RS.max?' disabled':''}>+½</button>`:''}</div>${bandLine(v,slotOf(k).c,cr)}`}).join('');
@@ -5990,7 +6000,7 @@ button.mutb{border:0;background:none;min-height:var(--hs);padding:0 var(--sp1);c
 .secw{display:grid;gap:var(--sp3)}.secw .ck .t{display:block}.secc .lbl{display:flex;gap:var(--sp2);align-items:center}.secc .lbl svg{width:18px;height:18px}.now .secc{background:var(--bg);text-align:left}.grpn .big{font:700 clamp(40px,7vw,72px)/1 Rajdhani,sans-serif}.grpn.revs .big{font-size:clamp(24px,4vw,36px)}.grpw{display:grid;gap:var(--sp2)}.grpp{gap:var(--sp2)}.grpp .tg[aria-pressed=true] .t{color:inherit}#secRow{align-items:start}.grpl{list-style:none;padding:0;margin:0}.youon.grpc{display:grid;gap:var(--sp2)}.grpc small{margin:0;flex-wrap:wrap}.grpc br{display:none}.grpc .go{font:600 15px/1.3 Inter,sans-serif;justify-self:start!important}.grpc .big{font-size:40px;font-weight:700;line-height:1}.grpc .n{font-size:26px}
 .hows{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp2)}@media(max-width:480px){.hows{grid-template-columns:1fr 1fr}}.hows>div{display:grid;gap:2px;border:1px solid var(--line);border-radius:var(--r2);padding:var(--sp3);align-content:start}.hows b{font:700 28px/1 Rajdhani,sans-serif}.hows small{color:var(--dim);font-size:13px}.howl{margin:var(--sp1) 0 0;padding-left:20px;display:grid;gap:var(--sp1)}.howb td{vertical-align:top}
 #kpC{display:block;margin:0 auto;border-radius:var(--r2);max-width:100%;max-height:52vh}#kpC.kp-wide{width:100%;height:auto}
-body.ro main :is(.nlok,#nlIn) :is(button,input,select,textarea,summary){pointer-events:auto!important;opacity:1!important}.few+.few{margin-top:var(--sp3)}.lkh{gap:var(--sp3);flex-wrap:nowrap}.few>.row{gap:var(--sp2) var(--sp3)}.invm{display:grid;gap:var(--sp2)}.invm .ok{display:flex;gap:var(--sp2);align-items:center}.invm svg.i{width:20px;height:20px}
+body.ro main :is(.nlok,#nlIn) :is(button,input,select:not(.dd>select),textarea,summary){pointer-events:auto!important;opacity:1!important}.few+.few{margin-top:var(--sp3)}.lkh{gap:var(--sp3);flex-wrap:nowrap}.few>.row{gap:var(--sp2) var(--sp3)}.invm{display:grid;gap:var(--sp2)}.invm .ok{display:flex;gap:var(--sp2);align-items:center}.invm svg.i{width:20px;height:20px}
 .invc .lol{max-height:340px;overflow:auto}
 </style>
 <style id="st">
@@ -6116,6 +6126,10 @@ button.kpv.two{width:190px}
 .phl{list-style:none;margin:0;padding:0;display:grid}.phl li{display:flex;align-items:center;justify-content:space-between;gap:var(--sp3);padding:var(--sp3) 0;border-top:1px solid var(--line)}
 .phl li>div{min-width:0;display:block}.phl .t{display:block}.phl b{overflow-wrap:anywhere}.phl button{flex:none}.phl .ph-past b,.phl .ph-skip b{color:var(--dim)}
 @media(max-width:640px){#rhPh button.chip{min-height:32px}}
+</style>
+<style id="jex">
+/* JE (Dec 31): the scores of a finished event */
+.jends .jnw>h3{margin:var(--sp5) 0 var(--sp2);font-size:18px}.jends .jev{font-size:18px;font-variant-numeric:tabular-nums}.jends .q2 li>.nted{grid-column:1/-1}.jends .q2 li{grid-template-columns:minmax(0,1fr) auto;padding-left:var(--sp4);min-height:var(--h);padding-right:var(--sp4)}
 </style>
 <style id="rsx">
 .rvp{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--sp2)}.rvp li{display:inline-flex;align-items:center;gap:var(--sp3);min-height:var(--hs);padding:var(--sp1) var(--sp3);border:1px solid var(--line);border-radius:var(--r1);color:var(--dim)}.rvp li b{display:inline-flex;gap:var(--sp1);align-items:center;font-weight:600}.rvp svg.i{width:14px;height:14px;color:var(--ok)}.rvp li.on{border-color:var(--cyan);color:var(--ink)}.rvs{display:inline-flex;gap:var(--sp3);font-size:13px;color:var(--dim)}.rvs .ok{text-decoration:line-through}.rvs .on{color:var(--cyan);font-weight:700}
