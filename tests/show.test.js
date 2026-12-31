@@ -53,8 +53,8 @@ module.exports = async function (t) {
     for (const j of ['j1', 'j2']) await x.put('scores', `ev1__p1__c1__${j}__note`, { id: `ev1__p1__c1__${j}__note`, ev: 'ev1', p: 'p1', c: 'c1', j, cr: 'note', note: 'Nice ' + j, at: 1 });
     const link = await S.rpc('wf_link', { p_key: x.key, p_ev: 'ev1', p_on: true });
     const [H, C, V] = await Promise.all([on({ key: x.key, hash: 'run' }), on({ key: CODES.p(1), m: 'p-p1', hash: 'role' }), on({ show: link.key })]);
-    await H.click('[data-wrev]'); await H.click('#dlgok'); await H.waitForSelector('#revNext'); assert.match(await H.textContent('#revNext'), /3rd place/); await H.click('#revNext'); await wait(500);
-    let r = await run(); assert.equal(r.reveal.shown.length, 1); assert.equal(r.reveal.shown[0].place, 3); assert.ok(r.locks.c1 && r.locks.c2);
+    await H.click('[data-wrev]'); await H.click('#dlgok'); await H.waitForSelector('#revNext'); assert.match(await H.textContent('#revNext'), /Open Halloween/); await H.click('#revNext'); assert.match(await H.textContent('#revNext'), /3rd place/); await H.click('#revNext'); await wait(500);
+    let r = await run(); assert.equal(r.reveal.shown.length, 2); assert.equal(r.reveal.shown[1].place, 3); assert.ok(r.locks.c1 && r.locks.c2);
     await V.waitForFunction(() => /3rd place/.test(document.querySelector('#stageIn').textContent), null, { timeout: 14000 }); assert.ok(!/1st place/.test(await V.textContent('#stageIn')));
     assert.equal(await C.$('.resc'), null); while (await H.$('#revNext')) await H.click('#revNext'); await H.click('#revEnd'); await C.waitForSelector('.resc', { timeout: 8000 });
     assert.match(await C.textContent('.ntc'), /Judges' notes.*Nice/); assert.ok(!/Lady_Ordis|Cephalon/.test(await C.textContent('.ntc')));
