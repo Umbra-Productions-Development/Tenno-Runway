@@ -32,7 +32,7 @@ EDITS = [
      "On another device, sign in with your organization name and password."),
     ("""<p class="muted">Use a normal browser window. An OBS Browser Source isn't signed in to Claude, so it can't load the live data.</p>
     <ol>
-      <li>On the streaming PC, open this app in its own browser window, signed in, and open <a href="#overlay">Stream overlay</a>.</li>
+      <li>On the streaming PC, open this app in its own browser window, signed in, and open <a href="#overlay">Stream overlay</a>. On top, set Background to <b>Green screen</b>.</li>
       <li>Size the window to your stream canvas, for example 1920 x 1080.</li>
       <li>In OBS, add a <b>Window Capture</b> source and pick that window. If it shows black, set Capture Method to <i>Windows 10 (1903 and up)</i>.</li>
       <li>Right-click the source, open <b>Filters</b>, add <b>Chroma Key</b> and set Key Color Type to <i>Green</i>.</li>
