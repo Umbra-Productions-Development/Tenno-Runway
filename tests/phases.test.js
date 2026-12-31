@@ -9,7 +9,8 @@ module.exports = async function (t) {
   const names = p => p.$$eval('#phT [data-f=name]', l => l.map(e => e.value).join()), times = p => p.$$eval('#phT td.t', l => l.map(e => e.textContent)), H = id => `#phT .hdl[data-k="${id}"]`;
   const done = async (...L) => { for (const p of L) { assert.deepEqual(p.errs, []); await p.context().close() } };
   const mid = async (p, q) => { const b = await p.locator(q).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] };
-  const drag = async (p, a, b, before) => { await p.locator(H(a)).scrollIntoViewIfNeeded(); await p.mouse.move(...await mid(p, H(a))); await p.mouse.down(); await p.mouse.move(...await mid(p, H(b)), { steps: 6 }); if (before) await before(); await p.mouse.up(); await wait(p) };
+  const drag = async (p, a, b, before) => { await p.evaluate(q => document.querySelector(q).scrollIntoView({ block: 'center' }), H(a));   // away from the edges, where the page scrolls by itself
+    await p.mouse.move(...await mid(p, H(a))); await p.mouse.down(); await p.mouse.move(...await mid(p, H(b)), { steps: 6 }); if (before) await before(); await p.mouse.up(); await wait(p) };
   await on('the dropped phase takes that place, times follow, everything else stays', async (S, x, ids, page) => {
     const p = await page(), t0 = await times(p); await drag(p, 's', 'c', async () => { assert.equal(await p.locator('#phT tr.over').getAttribute('data-dp'), 'c'); await shot(p, 'dragging') });
     assert.equal(await names(p), 'Arrival,Competição,Closing'); assert.deepEqual(await times(p), t0); assert.equal(await ids(), 'asc'); assert.match(await p.innerText('#phaseSum'), /Arrival 30 min · Competição 30 min · Closing/); assert.match(await p.innerText('#fitLn'), /Competição/);
