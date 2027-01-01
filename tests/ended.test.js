@@ -8,6 +8,7 @@ module.exports = async function (t) {
   const ghosts = P => P.evaluate(() => [...document.querySelectorAll('.dd>select')].filter(e => getComputedStyle(e).opacity !== '0').map(e => e.id)), rows = P => P.locator('#jBody .q2 li'), fits = P => P.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   for (const [w, lang, theme] of [[1280, 'pt', 'dark'], [390, 'pt', 'light'], [360, 'en', 'dark']]) await t(`host, ${w} px ${lang} ${theme}: reads one judge, then another`, async () => {
     const P = await open(S, { key: x.key, hash: 'judge', w, h: 900, lang }); await P.evaluate(v => { document.documentElement.dataset.theme = v }, theme); await P.waitForSelector('#jBody .q2'); assert.deepEqual(await ghosts(P), []);
+    assert.match(await P.textContent('.msgs.own.nlok .t'), lang === 'pt' ? /^Encerrado em \d+ de \S+\. Só visualização\.$/ : /^Finished on \w+ \d+\. View only\.$/);
     const pick = async n => { await P.click('#jPick .ddb'); await P.click(`#ddList li:has-text("${n}")`); await P.waitForFunction(n => document.querySelector('#jPick .ddb span').textContent === n, n) };
     assert.equal(await P.textContent('#jMeL'), lang === 'pt' ? 'Notas de' : 'Scores from'); assert.equal(await P.evaluate(() => getComputedStyle(document.querySelector('#jPick .ddb')).opacity), '1');
     await pick('Lady_Ordis'); assert.equal(await rows(P).count(), 8); assert.match(await rows(P).first().textContent(), /Kaelith6\.5Great cape/); if (SH) await P.screenshot({ path: `${SH}/ended-host-${w}.png`, fullPage: true });
